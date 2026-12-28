@@ -1,0 +1,121 @@
+<section class="page-shell">
+  <app-page-header
+    kicker="Cobranças"
+    title="Nova cobrança"
+  >
+    <a class="button button--ghost" pageHeaderActions routerLink="/">Voltar ao painel</a>
+  </app-page-header>
+
+  @if (!createdPaymentRequest()) {
+    <section class="request-layout">
+      <form class="request-form surface-card" (submit)="submit($event)" novalidate>
+        <div class="request-form__copy">
+          <span class="section-kicker">Valor</span>
+          <h2 class="section-title">Emita uma cobrança</h2>
+        </div>
+
+        @if (errorMessage()) {
+          <div class="alert alert--error" aria-live="polite">
+            <p>{{ errorMessage() }}</p>
+          </div>
+        }
+
+        <app-input
+          hint="Mínimo R$ 0,10."
+          inputMode="decimal"
+          label="Valor da cobrança"
+          name="value"
+          placeholder="150,00"
+          [formField]="createPaymentRequestForm.value"
+        />
+
+        <button class="button button--primary button--block" type="submit" [disabled]="isLoading()">
+          @if (isLoading()) {
+            <span class="button__spinner" aria-hidden="true"></span>
+          }
+          {{ isLoading() ? 'Emitindo cobrança...' : 'Emitir cobrança' }}
+        </button>
+      </form>
+    </section>
+  } @else {
+    <section class="request-created">
+      <article class="receipt-card surface-card">
+        <span class="section-kicker">Cobrança emitida</span>
+        <h2 class="receipt-card__value">{{ formattedValue() }}</h2>
+        <p class="section-copy">Compartilhe o link para receber o pagamento.</p>
+
+        <div class="receipt-card__actions">
+          <button class="button button--primary" type="button" (click)="copyShareLink()">
+            Copiar link
+          </button>
+          @if (canNativeShare) {
+            <button class="button button--secondary" type="button" (click)="shareRequest()">
+              Compartilhar
+            </button>
+          }
+          <a
+            class="button button--secondary"
+            [routerLink]="['/payment-request', createdPaymentRequest()!.id]"
+          >
+            Ver cobrança
+          </a>
+          <button class="button button--ghost" type="button" (click)="reset()">
+            Nova cobrança
+          </button>
+        </div>
+      </article>
+
+      <div class="request-created__side">
+        <article class="share-card surface-card">
+          <div class="share-card__header">
+            <span class="section-kicker">Compartilhamento</span>
+            <h2 class="section-title">Link da cobrança</h2>
+          </div>
+
+          <div class="readonly-grid share-card__summary">
+            <div class="readonly-field">
+              <span class="readonly-field__label">Valor</span>
+              <strong class="readonly-field__value">{{ formattedValue() }}</strong>
+            </div>
+            <div class="readonly-field">
+              <span class="readonly-field__label">Identificador</span>
+              <strong class="readonly-field__value">{{ createdPaymentRequest()!.id }}</strong>
+            </div>
+          </div>
+
+          <label class="share-field" for="share-url">
+            <span class="readonly-field__label">Link da cobrança</span>
+            <input id="share-url" class="share-input" [value]="shareUrl()" readonly />
+          </label>
+
+          @if (shareMessage()) {
+            <div class="alert" aria-live="polite">
+              <p>{{ shareMessage() }}</p>
+            </div>
+          }
+
+        </article>
+
+        <article class="request-qr-card surface-card">
+          <span class="section-kicker">QR da cobrança</span>
+          <h2 class="section-title">QR para pagamento</h2>
+
+          <div class="readonly-grid">
+            <div class="readonly-field">
+              <span class="readonly-field__label">Identificador</span>
+              <strong class="readonly-field__value">{{ createdPaymentRequest()!.id }}</strong>
+            </div>
+          </div>
+
+          <a
+            class="button button--secondary button--block"
+            routerLink="/qr"
+            [queryParams]="{ paymentRequest: createdPaymentRequest()!.id }"
+          >
+            Abrir QR da cobrança
+          </a>
+        </article>
+      </div>
+    </section>
+  }
+</section>

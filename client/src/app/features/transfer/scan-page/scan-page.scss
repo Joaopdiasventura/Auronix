@@ -1,0 +1,33 @@
+:host {
+  display: block;
+}
+
+.transfer-scan-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  gap: var(--section-gap);
+}
+
+.transfer-scan-summary {
+  display: grid;
+  align-content: start;
+  gap: var(--panel-gap);
+}
+
+@media (min-width: 961px) {
+  .transfer-scan-layout {
+    grid-template-columns: minmax(24rem, 0.95fr) minmax(20rem, 0.55fr);
+    align-items: start;
+    max-width: 68rem;
+  }
+
+  .transfer-scan-summary {
+    padding: 1.5rem;
+  }
+}
+
+@media (max-width: 960px) {
+  .transfer-scan-layout {
+    grid-template-columns: 1fr;
+  }
+}
