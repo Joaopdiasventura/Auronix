@@ -1,0 +1,143 @@
+name: auronix-local
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AURONIX_DB_NAME:?Copy .env.example to .env and set local values}
+      POSTGRES_USER: ${AURONIX_DB_ADMIN_USER:?Set AURONIX_DB_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${AURONIX_DB_ADMIN_PASSWORD:?Set AURONIX_DB_ADMIN_PASSWORD in .env}
+      AURONIX_APP_DB_USER: ${AURONIX_APP_DB_USER:?Set AURONIX_APP_DB_USER in .env}
+      AURONIX_APP_DB_PASSWORD: ${AURONIX_APP_DB_PASSWORD:?Set AURONIX_APP_DB_PASSWORD in .env}
+      AURONIX_MODEL_DB_USER: ${AURONIX_MODEL_DB_USER:?Set AURONIX_MODEL_DB_USER in .env}
+      AURONIX_MODEL_DB_PASSWORD: ${AURONIX_MODEL_DB_PASSWORD:?Set AURONIX_MODEL_DB_PASSWORD in .env}
+    ports:
+      - "${AURONIX_DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sh:/docker-entrypoint-initdb.d/10-auronix-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  message-br:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${AURONIX_RABBITMQ_USER:?Set AURONIX_RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${AURONIX_RABBITMQ_PASSWORD:?Set AURONIX_RABBITMQ_PASSWORD in .env}
+    ports:
+      - "${AURONIX_RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${AURONIX_RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping && rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  cache:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: ${AURONIX_SERVER_PORT:-8080}
+      DATABASE_URL: ${AURONIX_DATABASE_URL:-jdbc:postgresql://db:5432/${AURONIX_DB_NAME:?Set AURONIX_DB_NAME in .env}}
+      DATABASE_USERNAME: ${AURONIX_APP_DB_USER:?Set AURONIX_APP_DB_USER in .env}
+      DATABASE_PASSWORD: ${AURONIX_APP_DB_PASSWORD:?Set AURONIX_APP_DB_PASSWORD in .env}
+      FLYWAY_DATABASE_USERNAME: ${AURONIX_APP_DB_USER:?Set AURONIX_APP_DB_USER in .env}
+      FLYWAY_DATABASE_PASSWORD: ${AURONIX_APP_DB_PASSWORD:?Set AURONIX_APP_DB_PASSWORD in .env}
+      RABBITMQ_URL: ${AURONIX_RABBITMQ_URL:-amqp://message-br:5672/}
+      RABBITMQ_USERNAME: ${AURONIX_RABBITMQ_USER:?Set AURONIX_RABBITMQ_USER in .env}
+      RABBITMQ_PASSWORD: ${AURONIX_RABBITMQ_PASSWORD:?Set AURONIX_RABBITMQ_PASSWORD in .env}
+      REDIS_URL: ${AURONIX_REDIS_URL:-redis://cache:6379}
+      CLIENT_URLS: http://localhost:${AURONIX_CLIENT_PORT:-4200}
+      JPA_DDL_AUTO: update
+      JPA_SHOW_SQL: false
+      JPA_FORMAT_SQL: false
+      MANAGEMENT_HEALTH_PROBES_ENABLED: true
+    ports:
+      - "${AURONIX_SERVER_PORT:-8080}:${AURONIX_SERVER_PORT:-8080}"
+    depends_on:
+      db:
+        condition: service_healthy
+      message-br:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 bash -c 'echo > /dev/tcp/127.0.0.1/$$SERVER_PORT'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        API_URL: ${AURONIX_CLIENT_API_URL:-http://localhost:${AURONIX_SERVER_PORT:-8080}}
+    restart: unless-stopped
+    ports:
+      - "${AURONIX_CLIENT_PORT:-4200}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  fraud-model:
+    profiles: [tools]
+    build:
+      context: ./models
+      dockerfile: Dockerfile
+    environment:
+      AURONIX_MODEL_DB_HOST: db
+      AURONIX_MODEL_DB_PORT: 5432
+      AURONIX_MODEL_DB_NAME: ${AURONIX_DB_NAME:?Set AURONIX_DB_NAME in .env}
+      AURONIX_MODEL_DB_USER: ${AURONIX_MODEL_DB_USER:?Set AURONIX_MODEL_DB_USER in .env}
+      AURONIX_MODEL_DB_PASSWORD: ${AURONIX_MODEL_DB_PASSWORD:?Set AURONIX_MODEL_DB_PASSWORD in .env}
+      AURONIX_FRAUD_SEED: ${AURONIX_FRAUD_SEED:-574749}
+      AURONIX_FRAUD_ACCOUNT_COUNT: ${AURONIX_FRAUD_ACCOUNT_COUNT:-100}
+      AURONIX_FRAUD_EVENT_COUNT: ${AURONIX_FRAUD_EVENT_COUNT:-20000}
+      AURONIX_FRAUD_DURATION_DAYS: ${AURONIX_FRAUD_DURATION_DAYS:-30}
+      AURONIX_FRAUD_RATE: ${AURONIX_FRAUD_RATE:-0.02}
+      AURONIX_FRAUD_TRAIN_SEED: ${AURONIX_FRAUD_TRAIN_SEED:-42}
+      AURONIX_FRAUD_TARGET_RECALL: ${AURONIX_FRAUD_TARGET_RECALL:-0.90}
+      AURONIX_FRAUD_MAX_REVIEW_RATE: ${AURONIX_FRAUD_MAX_REVIEW_RATE:-0.20}
+      AURONIX_MODEL_PROMOTION_ACTOR: ${AURONIX_MODEL_PROMOTION_ACTOR:-local-developer}
+      AURONIX_MODEL_PROMOTION_REASON: ${AURONIX_MODEL_PROMOTION_REASON:-repeatable local development bootstrap}
+    volumes:
+      - ./.local/fraud:/work/data
+
+volumes:
+  postgres-data:
+    name: auronix-local-postgres
+  rabbitmq-data:
+    name: auronix-local-rabbitmq
+  redis-data:
+    name: auronix-local-redis

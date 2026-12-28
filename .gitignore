@@ -1,0 +1,11 @@
+.env
+.local/
+models/data/
+models/.venv/
+models/__pycache__/
+models/.pytest_cache/
+models/src/*.egg-info/
+client/node_modules/
+client/dist/
+client/.angular/
+server/target/

@@ -38,7 +38,7 @@ During settlement, the transfer consumer resolves the payer and payee accounts, 
 
 ## Runtime and Infrastructure
 
-Docker Compose is only the local development topology. It starts `server`, `db`, `message-br`, and `cache` with health checks, named volumes for PostgreSQL/RabbitMQ/Redis, Redis AOF, and an internal Compose network.
+The repository-root [`compose.yaml`](../compose.yaml) is the local development topology. It starts the client, server, PostgreSQL, RabbitMQ work queues, and Redis notification pub/sub with health checks and named persistence. The `server/compose.yaml` file remains a compatibility include for the root setup. First-time setup and the one-shot fraud bootstrap are documented in the [root README](../README.md).
 
 Kubernetes uses `k8s/base` plus `local`, `staging`, and `production` overlays. Local is for Kind validation and includes in-cluster PostgreSQL, RabbitMQ, and Redis. Production removes those dependency workloads and expects external PostgreSQL, RabbitMQ, and Redis endpoints; the current Terraform does not provision RDS/Aurora, Amazon MQ, or ElastiCache.
 

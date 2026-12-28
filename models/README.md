@@ -2,6 +2,8 @@
 
 This directory is an offline Python training module. It generates synthetic transfer attempts, validates JSONL records, fits a logistic regression candidate, evaluates it on a temporal test split, and publishes candidate parameters to PostgreSQL. Python is not an online scoring service; the Spring Boot application calculates live scores from an activated model.
 
+For the centralized local stack and repeatable generate-to-promote command, start with the repository-root [README](../README.md) and `make fraud-model`.
+
 ## Setup and pipeline
 
 Python 3.11 through 3.13 is supported. `uv.lock` pins the complete dependency graph:

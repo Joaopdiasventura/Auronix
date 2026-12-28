@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
+from psycopg.conninfo import make_conninfo
 
 from .contracts import validate_model_contract
 
@@ -22,7 +23,7 @@ def database_url() -> str:
     password = os.environ.get("AURONIX_MODEL_DB_PASSWORD")
     if not user or not password:
         raise ValueError("set AURONIX_MODEL_DATABASE_URL or AURONIX_MODEL_DB_USER and AURONIX_MODEL_DB_PASSWORD")
-    return f"postgresql://{user}:{password}@{host}:{port}/{name}"
+    return make_conninfo(host=host, port=port, dbname=name, user=user, password=password)
 
 
 def publish_candidate(artifact_path: Path) -> dict[str, Any]:

@@ -20,10 +20,10 @@ Docker Compose é o runtime local normal. Kind é uma camada de validação de c
 
 ## Compose Local
 
-Subir a topologia local completa:
+Na raiz do repositório, subir a topologia local completa:
 
 ```powershell
-docker compose up -d --build
+make up
 ```
 
 Executar a validação local:
@@ -43,13 +43,13 @@ powershell -ExecutionPolicy Bypass -File scripts\validate-local.ps1
 - RabbitMQ com `rabbitmq-diagnostics ping` e `check_port_connectivity`
 - Redis com `redis-cli ping`
 
-Parar a stack local:
+Parar a stack local preservando volumes nomeados:
 
 ```powershell
-docker compose down
+make down
 ```
 
-Use `docker compose down -v` somente quando quiser remover os volumes nomeados locais.
+Use `make clean-local-volumes` somente quando quiser remover os dados persistidos locais do banco e dos brokers. O README da raiz documenta `.env`, acesso ao client e bootstrap do modelo antifraude.
 
 ## Comandos de Build e Teste
 

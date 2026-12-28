@@ -6,7 +6,8 @@ import pytest
 from auronix_fraud.contracts import FEATURES, validate_model_contract, score
 from auronix_fraud.dataset import load_dataset
 from auronix_fraud.evaluate import evaluate_artifact
-from auronix_fraud.registry import promote_candidate, publish_candidate
+from auronix_fraud.registry import database_url, promote_candidate, publish_candidate
+from psycopg.conninfo import conninfo_to_dict
 from auronix_fraud.simulator import generate_dataset
 from auronix_fraud.train import train
 from auronix_fraud.validation import validate_jsonl
@@ -168,3 +169,19 @@ def test_registry_publishes_inactive_candidate_and_requests_audited_promotion(tm
     promotion_sql, promotion_params = connection.queries[2]
     assert promotion_sql == "SELECT promote_fraud_model(%s, %s, %s)"
     assert promotion_params == ("registry-test-v1", "operator@example.com", "reviewed candidate")
+
+
+def test_registry_connection_settings_escape_password_safely(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AURONIX_MODEL_DATABASE_URL", raising=False)
+    monkeypatch.setenv("AURONIX_MODEL_DB_HOST", "db")
+    monkeypatch.setenv("AURONIX_MODEL_DB_PORT", "5432")
+    monkeypatch.setenv("AURONIX_MODEL_DB_NAME", "auronix")
+    monkeypatch.setenv("AURONIX_MODEL_DB_USER", "publisher")
+    monkeypatch.setenv("AURONIX_MODEL_DB_PASSWORD", "local: secret with spaces")
+
+    parsed = conninfo_to_dict(database_url())
+
+    assert parsed["host"] == "db"
+    assert parsed["dbname"] == "auronix"
+    assert parsed["user"] == "publisher"
+    assert parsed["password"] == "local: secret with spaces"

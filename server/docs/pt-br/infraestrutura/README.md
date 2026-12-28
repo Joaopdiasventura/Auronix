@@ -2,16 +2,18 @@
 
 ## Docker Compose Local
 
-`compose.yaml` é a topologia local de desenvolvimento. Ele não representa a arquitetura de produção.
+O [`compose.yaml`](../../../../compose.yaml) na raiz do repositório é a topologia local de desenvolvimento. Ele não representa a arquitetura de produção. `server/compose.yaml` inclui o arquivo da raiz para manter compatibilidade com os scripts locais existentes.
 
 | Servico | Imagem/origem | Portas | Persistencia | Health check |
 | --- | --- | --- | --- | --- |
-| `server` | build local do `Dockerfile` | `8080:8080` | nenhuma | TCP na porta `8080` |
-| `db` | `postgres:17-alpine` | `5432:5432` | `auronix-data` | `pg_isready -U postgres -d auronix` |
-| `message-br` | `rabbitmq:4-management` | `5672:5672`, `15672:15672` | `auronix-rabbitmq` | `rabbitmq-diagnostics ping` e checagem da porta AMQP |
-| `cache` | `redis:8-alpine` | `6379:6379` | `auronix-redis` | `redis-cli ping` |
+| `client` | build local de `client/Dockerfile` | `4200:80` | nenhuma | resposta HTTP na porta `80` |
+| `server` | build local de `server/Dockerfile` | `8080:8080` | nenhuma | TCP na porta configurada do server |
+| `db` | `postgres:17-alpine` | `5432:5432` | `auronix-local-postgres` | `pg_isready` |
+| `message-br` | `rabbitmq:4-management` | `5672:5672`, `15672:15672` | `auronix-local-rabbitmq` | `rabbitmq-diagnostics ping` e porta AMQP |
+| `cache` | `redis:8-alpine` | interno `6379` | `auronix-local-redis` | `redis-cli ping` |
+| `fraud-model` | build local de `models/Dockerfile`, perfil tools | execução única | bind mount `.local/fraud` | execução explícita da CLI |
 
-O server depende de `db`, `message-br` e `cache` saudáveis. As dependências usam `restart: always`; o server usa `restart: unless-stopped`. Redis inicia com persistência AOF por `redis-server --appendonly yes`. Todos os serviços compartilham a rede interna `auronix-local`.
+O server depende de `db`, `message-br` e `cache` saudáveis; o client aguarda o server. Redis inicia com persistência AOF por `redis-server --appendonly yes`. A ferramenta antifraude fica fora da inicialização normal e roda somente quando solicitada. O README da raiz documenta variáveis e bootstrap do modelo.
 
 URLs usadas pelo backend dentro da rede Compose:
 

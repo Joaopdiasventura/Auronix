@@ -4,7 +4,7 @@
 
 ```text
 Local development:
-Docker Compose -> server, db, message-br, cache
+root Docker Compose -> client, server, db, message-br, cache
 
 Local Kubernetes validation:
 Kind -> Kustomize local overlay with in-cluster dependencies
@@ -20,10 +20,10 @@ Docker Compose is the normal local runtime. Kind is a validation layer for Kuber
 
 ## Local Compose
 
-Start the full local topology:
+From the repository root, start the local topology:
 
 ```powershell
-docker compose up -d --build
+make up
 ```
 
 Run the local validation script:
@@ -43,13 +43,13 @@ powershell -ExecutionPolicy Bypass -File scripts\validate-local.ps1
 - RabbitMQ with `rabbitmq-diagnostics ping` and `check_port_connectivity`
 - Redis with `redis-cli ping`
 
-Stop the local stack:
+Stop the local stack and preserve its named volumes:
 
 ```powershell
-docker compose down
+make down
 ```
 
-Use `docker compose down -v` only when you intentionally want to remove local named volumes.
+Use `make clean-local-volumes` only when you intentionally want to remove persisted local database and broker data. See the root README for `.env` setup, client access, and the fraud-model bootstrap.
 
 ## Build and Test Commands
 

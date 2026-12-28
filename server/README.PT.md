@@ -38,7 +38,7 @@ Na liquidação, o consumer resolve as contas de origem e destino, bloqueia amba
 
 ## Runtime e Infraestrutura
 
-Docker Compose representa apenas a topologia local de desenvolvimento. Ele inicia `server`, `db`, `message-br` e `cache` com health checks, volumes nomeados para PostgreSQL/RabbitMQ/Redis, Redis AOF e rede interna do Compose.
+O [`compose.yaml`](../compose.yaml) na raiz do repositório é a topologia local de desenvolvimento. Ele inicia client, server, PostgreSQL, RabbitMQ para filas e Redis Pub/Sub para notificações, com health checks e persistência em volumes nomeados. `server/compose.yaml` permanece como include de compatibilidade. O primeiro setup e o bootstrap antifraude de execução única estão no [README da raiz](../README.md).
 
 Kubernetes usa `k8s/base` mais overlays `local`, `staging` e `production`. Local serve para validação em Kind e inclui PostgreSQL, RabbitMQ e Redis dentro do cluster. Produção remove esses workloads de dependências e espera endpoints externos de PostgreSQL, RabbitMQ e Redis; o Terraform atual não provisiona RDS/Aurora, Amazon MQ ou ElastiCache.
 

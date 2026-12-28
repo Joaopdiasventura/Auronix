@@ -2,16 +2,18 @@
 
 ## Local Docker Compose
 
-`compose.yaml` is the local development topology. It is not the production architecture.
+The repository-root [`compose.yaml`](../../../../compose.yaml) is the local development topology. It is not the production architecture. `server/compose.yaml` includes the root file for existing server-local scripts.
 
 | Service | Image/source | Ports | Persistence | Health check |
 | --- | --- | --- | --- | --- |
-| `server` | local `Dockerfile` build | `8080:8080` | none | TCP check on port `8080` |
-| `db` | `postgres:17-alpine` | `5432:5432` | `auronix-data` | `pg_isready -U postgres -d auronix` |
-| `message-br` | `rabbitmq:4-management` | `5672:5672`, `15672:15672` | `auronix-rabbitmq` | `rabbitmq-diagnostics ping` and AMQP port check |
-| `cache` | `redis:8-alpine` | `6379:6379` | `auronix-redis` | `redis-cli ping` |
+| `client` | local `client/Dockerfile` build | `4200:80` | none | HTTP response on port `80` |
+| `server` | local `server/Dockerfile` build | `8080:8080` | none | TCP check on configured server port |
+| `db` | `postgres:17-alpine` | `5432:5432` | `auronix-local-postgres` | `pg_isready` |
+| `message-br` | `rabbitmq:4-management` | `5672:5672`, `15672:15672` | `auronix-local-rabbitmq` | `rabbitmq-diagnostics ping` and AMQP port check |
+| `cache` | `redis:8-alpine` | internal `6379` | `auronix-local-redis` | `redis-cli ping` |
+| `fraud-model` | local `models/Dockerfile` build, tools profile | one-shot | `.local/fraud` bind mount | explicit CLI run |
 
-The server depends on healthy `db`, `message-br`, and `cache`. The dependency services use `restart: always`; the server uses `restart: unless-stopped`. Redis starts with append-only file persistence enabled through `redis-server --appendonly yes`. All services share the internal `auronix-local` Compose network.
+The server depends on healthy `db`, `message-br`, and `cache`; the client waits for the server. Redis starts with append-only file persistence enabled through `redis-server --appendonly yes`. The fraud tooling is excluded from normal startup and runs only when explicitly invoked. See the root README for environment variables and the full model bootstrap sequence.
 
 The backend uses these Compose URLs inside the network:
 

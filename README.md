@@ -1,5 +1,95 @@
 # Auronix
 
-Auronix is a Spring Boot, PostgreSQL, RabbitMQ, Redis, and Angular application for asynchronous account transfers. See [`server/docs/en/application/README.md`](server/docs/en/application/README.md) for the transfer lifecycle and fraud review flow.
+Auronix is a Spring Boot application with PostgreSQL, RabbitMQ, Redis, and an Angular client. The root Docker Compose file is the local development entry point. It preserves the existing architecture: RabbitMQ carries durable transfer and notification work, Redis distributes realtime notification events, and PostgreSQL stores the ledger, transfer state, and fraud model registry.
 
-The fraud model is trained offline in [`models/`](models/README.md). From `models/`, use `uv sync --locked --extra test`, then `uv run auronix-fraud generate`, `validate`, and `train`. The model artifact is published as an inactive PostgreSQL candidate and activated with an audited `promote` command. Java loads the active version and scores transfer requests before locked financial settlement. Synthetic-data results demonstrate the pipeline; they do not establish real-world fraud performance.
+Python is an offline training job. Java loads the active model and calculates live transfer scores before settlement. The model bootstrap is explicit and does not run during normal application startup.
+
+## First-time local setup
+
+Install Docker Engine or Docker Desktop with the Compose v2 plugin (2.20 or newer), Git, and Bash. `make` is optional; each Makefile target has an equivalent script or Compose command. The stack builds its own Java, Node, and Python containers, so those runtimes are not required just to run the application.
+
+Copy the sample configuration and use local-only credentials:
+
+```sh
+cp .env.example .env
+```
+
+The example values are placeholders for a developer machine. `.env` is ignored by Git. Compose reports a clear error if required settings are missing.
+
+Start the complete application:
+
+```sh
+make up
+```
+
+This builds and starts PostgreSQL, RabbitMQ, Redis, the Spring Boot server, and the Angular client served by Nginx. On first startup, the server runs the Flyway migration. RabbitMQ and Redis keep their existing exchange, queue, and notification pub/sub behavior. The fraud-model container has a tools profile and is excluded from ordinary startup.
+
+Open the client at [http://localhost:4200](http://localhost:4200). The server is at [http://localhost:8080](http://localhost:8080), with readiness at [http://localhost:8080/actuator/health/readiness](http://localhost:8080/actuator/health/readiness). The RabbitMQ management UI is at [http://localhost:15672](http://localhost:15672); use the local values from `.env`.
+
+## Fraud model bootstrap
+
+Run the repeatable full pipeline:
+
+```sh
+make fraud-model
+```
+
+The script waits for the server and database migration, applies the registry grants for the locally provisioned publisher role, generates synthetic JSONL and account inventory, validates every row, trains and evaluates the versioned candidate, publishes it, promotes it if needed, and verifies the active version. Outputs are stored under `.local/fraud/`, which is ignored by Git.
+
+The seed, account/event counts, simulated duration, fraud rate, training seed, review ceiling, and promotion attribution are configured in `.env`. The default uses 20,000 attempts over 30 days at a 2% final fraud rate. Identical data and training settings produce the same artifact version and checksum. If an existing registry version has different content, publication fails instead of replacing it.
+
+For an offline check of the generator, validation, training, and evaluation stages without starting PostgreSQL or the application services, run:
+
+```sh
+scripts/bootstrap-fraud-model.sh --offline-check
+```
+
+The offline check uses `.env.example` when `.env` does not exist. To run individual commands through the same container and mounted output directory:
+
+```sh
+docker compose --profile tools run --rm --user "$(id -u):$(id -g)" fraud-model generate --seed 574749 --accounts 100 --events 20000 --duration-days 30 --fraud-rate 0.02 --output /work/data/auronix_synthetic.jsonl
+docker compose --profile tools run --rm --user "$(id -u):$(id -g)" fraud-model validate /work/data/auronix_synthetic.jsonl
+docker compose --profile tools run --rm --user "$(id -u):$(id -g)" fraud-model train /work/data/auronix_synthetic.jsonl --output /work/data/fraud_model_candidate.json --max-review-rate 0.20
+docker compose --profile tools run --rm --user "$(id -u):$(id -g)" fraud-model evaluate /work/data/auronix_synthetic.jsonl /work/data/fraud_model_candidate.json
+```
+
+The full bootstrap calls the existing `auronix-fraud` CLI for publication and explicit promotion. Review thresholds route transfers for review and do not automatically block them. Synthetic results demonstrate the pipeline only; they do not establish performance against real-world fraud.
+
+## Configuration and service health
+
+Local settings live in the root `.env`. The Compose network uses `db`, `message-br`, and `cache` as container hostnames. Java receives the internal JDBC, AMQP, and Redis endpoints; the model job receives PostgreSQL host, database, and publisher credentials; the client build points its browser API URL at the configured local server port. `AURONIX_DATABASE_URL` and `AURONIX_CLIENT_API_URL` are optional overrides; their defaults derive from the database name and server port. Production variables and Kubernetes manifests remain separate.
+
+Check service health and logs:
+
+```sh
+docker compose ps
+docker compose logs -f --tail=200
+docker compose exec db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose exec message-br rabbitmq-diagnostics -q ping
+docker compose exec cache redis-cli ping
+```
+
+The database and broker state use named volumes. PostgreSQL is published on the configured database host port, RabbitMQ exposes AMQP and its management UI, and Redis stays on the internal Compose network. The bootstrap grants the configured publisher role candidate insert/select and promotion-function access; the server runs as the configured application role.
+
+## Developer commands
+
+| Command | Action |
+| --- | --- |
+| `make up` | Build and start the full local stack, waiting for healthy services |
+| `make down` | Stop containers and preserve named volumes |
+| `make logs` | Follow logs for the local stack |
+| `make fraud-model` | Run generation through active model verification |
+| `make check-local` | Validate Compose and scripts, run offline bootstrap, and run Python tests |
+| `make clean-local-volumes` | **Destructively remove** database and broker volumes |
+
+Equivalent commands include `docker compose up -d --build --wait`, `docker compose down`, and `docker compose logs -f`. The destructive volume command is separate from normal shutdown.
+
+## Troubleshooting
+
+- **Port already in use:** change `AURONIX_DB_HOST_PORT`, `AURONIX_RABBITMQ_AMQP_PORT`, `AURONIX_RABBITMQ_MANAGEMENT_PORT`, `AURONIX_SERVER_PORT`, or `AURONIX_CLIENT_PORT` in `.env`. The client API URL is compiled into the client, so rebuild with `make up` after changing the server port or `AURONIX_CLIENT_API_URL`.
+- **Database credentials changed after the first boot:** PostgreSQL init scripts only run on a new data volume. Update the roles in PostgreSQL or intentionally run `make clean-local-volumes` before restarting; that command deletes local data.
+- **Migration or server health failed:** inspect `docker compose logs db server` and `docker compose ps`. Flyway migrations run in the server during startup.
+- **Model publication failed:** confirm the server is healthy, the `fraud_model_versions` table exists, and the publisher role grants were applied. A same-version checksum mismatch is a hard failure and must be investigated; the bootstrap does not overwrite the registry candidate.
+- **No model is active:** rerun `make fraud-model` and check server/database logs. Java keeps transfer requests out of settlement when no valid model is loaded.
+
+For the standalone Python module, see [`models/README.md`](models/README.md). The server architecture and transfer lifecycle are documented in [`server/docs/en/application/README.md`](server/docs/en/application/README.md).
