@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.joaopdias.auronix.core.transaction.dto.CreateTransferDto;
 import dev.joaopdias.auronix.core.transaction.dto.TransactionResponseDto;
 import dev.joaopdias.auronix.shared.security.AuthenticatedUser;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestResponseDto;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestService;
 import jakarta.validation.Valid;
 
 @RestController
@@ -24,12 +26,15 @@ public class TransactionController {
     @Autowired
     private TransactionService transactionService;
 
+    @Autowired
+    private FraudTransferRequestService fraudTransferRequestService;
+
     @PostMapping()
-    public void create(
+    public FraudTransferRequestResponseDto create(
         @AuthenticationPrincipal AuthenticatedUser authentication,
         @RequestBody() @Valid CreateTransferDto createTransferDto
     ) {
-        transactionService.create(authentication.id(), createTransferDto);
+        return transactionService.create(authentication.id(), createTransferDto);
     }
 
     @GetMapping()
@@ -46,5 +51,13 @@ public class TransactionController {
         @PathVariable UUID id
     ) {
         return transactionService.findById(authentication.id(), id);
+    }
+
+    @GetMapping("/request/{id}")
+    public FraudTransferRequestResponseDto findTransferRequest(
+        @AuthenticationPrincipal AuthenticatedUser authentication,
+        @PathVariable UUID id
+    ) {
+        return fraudTransferRequestService.findByPayer(id, authentication.id());
     }
 }

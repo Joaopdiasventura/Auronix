@@ -26,6 +26,10 @@ import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionStatus;
 import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionType;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.transaction.events.TransactionCompletedEvent;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestResponseDto;
+import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
 
 @Service
 public class TransactionService {
@@ -39,8 +43,11 @@ public class TransactionService {
     @Autowired
     private AccountRepository accountRepository;
 
+    @Autowired
+    private FraudTransferRequestRepository fraudTransferRequestRepository;
+
     @Transactional
-    public void create(UUID payerUserId, CreateTransferDto createTransferDto) {
+    public FraudTransferRequestResponseDto create(UUID payerUserId, CreateTransferDto createTransferDto) {
         if (createTransferDto.amount() <= 0) 
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valor inválido");
 
@@ -50,10 +57,7 @@ public class TransactionService {
         if (payerAccount.getId().equals(createTransferDto.payeeAccountId())) 
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível transferir para a própria conta");
         
-        if (payerAccount.getBalance() < createTransferDto.amount()) 
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Saldo insuficiente");
-
-        accountRepository.findById(createTransferDto.payeeAccountId())
+        Account payeeAccount = accountRepository.findById(createTransferDto.payeeAccountId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conta de destino não encontrada"));
 
         CreateTransferEvent event = new CreateTransferEvent(
@@ -63,7 +67,18 @@ public class TransactionService {
             createTransferDto.amount()
         );
 
+        FraudTransferRequest request = new FraudTransferRequest();
+        request.setId(event.eventId());
+        request.setPayerUser(payerAccount.getUser());
+        request.setPayerAccount(payerAccount);
+        request.setPayeeAccount(payeeAccount);
+        request.setAmount(event.amount());
+        request.setStatus(FraudTransferStatus.PENDING_EVALUATION);
+        request.setCreatedAt(java.time.Instant.now());
+        fraudTransferRequestRepository.save(request);
+
         transactionProducer.publishCreateTransfer(event);
+        return FraudTransferRequestResponseDto.from(request);
     }
 
     @Transactional

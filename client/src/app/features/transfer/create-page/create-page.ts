@@ -193,8 +193,8 @@ export class TransferCreatePage {
         amount: value,
       })
       .subscribe({
-        next: () => {
-          this.router.navigate(['/transfer']);
+        next: (request) => {
+          this.router.navigate(['/transfer/request', request.id]);
         },
         error: ({ error }) => {
           this.formErrorMessage.set(

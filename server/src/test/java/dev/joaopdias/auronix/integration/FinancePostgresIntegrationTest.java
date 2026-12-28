@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -16,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,6 +34,14 @@ import dev.joaopdias.auronix.core.account.entities.Account;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.user.UserRepository;
 import dev.joaopdias.auronix.core.user.entities.User;
+import dev.joaopdias.auronix.core.fraud.FraudModelRegistry;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestResponseDto;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestService;
+import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
+import dev.joaopdias.auronix.models.FraudFeatureSchema;
+import tools.jackson.databind.ObjectMapper;
 import dev.joaopdias.auronix.shared.messaging.ProcessedEventRepository;
 import dev.joaopdias.auronix.shared.outbox.OutboxEventRepository;
 import dev.joaopdias.auronix.shared.outbox.OutboxService;
@@ -58,6 +71,21 @@ class FinancePostgresIntegrationTest {
     private OutboxService outboxService;
 
     @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private FraudModelRegistry fraudModelRegistry;
+
+    @Autowired
+    private FraudTransferRequestRepository fraudTransferRequestRepository;
+
+    @Autowired
+    private FraudTransferRequestService fraudTransferRequestService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     private TransactionTemplate transactionTemplate;
@@ -70,6 +98,7 @@ class FinancePostgresIntegrationTest {
         registry.add("spring.datasource.driver-class-name", POSTGRES::getDriverClassName);
         registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.PostgreSQLDialect");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.flyway.enabled", () -> "true");
     }
 
     @BeforeEach
@@ -77,6 +106,7 @@ class FinancePostgresIntegrationTest {
         transactionTemplate = new TransactionTemplate(transactionManager);
         outboxEventRepository.deleteAll();
         processedEventRepository.deleteAll();
+        fraudTransferRequestRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -147,6 +177,105 @@ class FinancePostgresIntegrationTest {
 
         assertThat(outboxEventRepository.count()).isZero();
         assertThat(accountRepository.count()).isZero();
+    }
+
+    @Test
+    void candidatePublicationAndPromotionKeepOneAuditedActiveVersion() {
+        jdbcTemplate.update("DELETE FROM fraud_model_promotion_audit");
+        jdbcTemplate.update("DELETE FROM fraud_model_versions");
+        insertModel("parity-v1");
+        insertModel("parity-v2");
+
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM fraud_model_versions WHERE active", Integer.class)).isZero();
+        jdbcTemplate.execute("SELECT promote_fraud_model('parity-v1', 'integration-test', 'verified fixture')");
+        fraudModelRegistry.refreshActiveModel();
+        assertThat(fraudModelRegistry.requireActiveModel().modelVersion()).isEqualTo("parity-v1");
+
+        jdbcTemplate.execute("SELECT promote_fraud_model('parity-v2', 'integration-test', 'second verified fixture')");
+        fraudModelRegistry.refreshActiveModel();
+        assertThat(fraudModelRegistry.requireActiveModel().modelVersion()).isEqualTo("parity-v2");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM fraud_model_versions WHERE active", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM fraud_model_promotion_audit", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void transferReviewStateAndAuditFieldsArePersistedButNotReturnedToCustomer() {
+        User user = user("review-state@example.com");
+        Account payer = account(user, 5000);
+        User payeeUser = user("review-payee@example.com");
+        Account payee = account(payeeUser, 1000);
+
+        FraudTransferRequest request = new FraudTransferRequest();
+        request.setId(UUID.randomUUID());
+        request.setPayerUser(user);
+        request.setPayerAccount(payer);
+        request.setPayeeAccount(payee);
+        request.setAmount(300);
+        request.setStatus(FraudTransferStatus.UNDER_REVIEW);
+        request.setModelVersion("parity-v1");
+        request.setFraudScore(0.73);
+        request.setReviewThreshold(0.6);
+        request.setReasonCodes("[\"REVIEW_THRESHOLD_EXCEEDED\"]");
+        fraudTransferRequestRepository.saveAndFlush(request);
+
+        FraudTransferRequestResponseDto response = fraudTransferRequestService.findByPayer(request.getId(), user.getId());
+        assertThat(response.status()).isEqualTo(FraudTransferStatus.UNDER_REVIEW);
+        assertThat(response.amount()).isEqualTo(300);
+        assertThat(response.toString()).doesNotContain("0.73", "REVIEW_THRESHOLD_EXCEEDED", "parity-v1");
+        assertThat(fraudTransferRequestRepository.findById(request.getId()).orElseThrow().getReasonCodes())
+            .contains("REVIEW_THRESHOLD_EXCEEDED");
+    }
+
+    @Test
+    void activeModelWithUnsupportedFeatureOrderIsRejected() {
+        jdbcTemplate.update("DELETE FROM fraud_model_promotion_audit");
+        jdbcTemplate.update("DELETE FROM fraud_model_versions");
+        List<String> unsupportedFeatures = new java.util.ArrayList<>(FraudFeatureSchema.FEATURES);
+        java.util.Collections.reverse(unsupportedFeatures);
+        insertModel("unsupported-order", unsupportedFeatures);
+        jdbcTemplate.execute("SELECT promote_fraud_model('unsupported-order', 'integration-test', 'verify rejection')");
+
+        FraudModelRegistry isolatedRegistry = new FraudModelRegistry();
+        org.springframework.test.util.ReflectionTestUtils.setField(isolatedRegistry, "jdbcTemplate", jdbcTemplate);
+        org.springframework.test.util.ReflectionTestUtils.setField(isolatedRegistry, "objectMapper", objectMapper);
+        isolatedRegistry.refreshActiveModel();
+
+        assertThat(isolatedRegistry.activeModelOrNull()).isNull();
+        assertThatThrownBy(isolatedRegistry::requireActiveModel)
+            .isInstanceOf(dev.joaopdias.auronix.core.fraud.FraudModelUnavailableException.class);
+    }
+
+    private void insertModel(String version) {
+        insertModel(version, FraudFeatureSchema.FEATURES);
+    }
+
+    private void insertModel(String version, List<String> featureOrder) {
+        String featurePayload = String.join("\",\"", featureOrder);
+        String artifact = """
+            {"modelVersion":"%s","algorithm":"logistic-regression","featureSchemaVersion":1,
+             "features":["%s"],
+             "means":[1000,100,0,1,30,0,0,1],"scales":[500,100,2,4,60,1,3,2],
+             "coefficients":[0.001,0.2,0.5,-0.1,0.02,0.4,0.1,0.3],"intercept":-1.5,"reviewThreshold":0.6}
+            """.formatted(version, featurePayload);
+        String features = "[\"" + featurePayload + "\"]";
+        String checksum;
+        try {
+            checksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(artifact.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
+        jdbcTemplate.update(
+            "INSERT INTO fraud_model_versions(model_version, algorithm, feature_schema_version, feature_names, artifact, artifact_payload, checksum, provenance) " +
+                "VALUES (?, 'logistic-regression', 1, ?::jsonb, ?::jsonb, ?, ?, '{}'::jsonb)",
+            version, features, artifact, artifact, checksum
+        );
+    }
+
+    private Account account(User user, long balance) {
+        Account account = new Account();
+        account.setUser(user);
+        account.setBalance(balance);
+        return accountRepository.saveAndFlush(account);
     }
 
     private User user(String email) {

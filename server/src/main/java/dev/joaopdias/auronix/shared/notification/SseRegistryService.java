@@ -15,6 +15,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import dev.joaopdias.auronix.shared.notification.dto.SseConnectionMetadata;
 import dev.joaopdias.auronix.shared.notification.dto.TransactionNotificationDto;
+import dev.joaopdias.auronix.shared.notification.dto.TransferRequestNotificationDto;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -58,6 +59,14 @@ public class SseRegistryService {
     }
 
     public boolean send(UUID userId, TransactionNotificationDto notification) {
+        return send(userId, notification.type(), notification);
+    }
+
+    public boolean send(UUID userId, TransferRequestNotificationDto notification) {
+        return send(userId, notification.type(), notification);
+    }
+
+    private boolean send(UUID userId, String eventType, Object notification) {
         Map<UUID, SseEmitter> userEmitters = localEmittersByUserId.get(userId);
 
         if (userEmitters == null || userEmitters.isEmpty()) return false;
@@ -66,7 +75,7 @@ public class SseRegistryService {
 
         for (Map.Entry<UUID, SseEmitter> entry : userEmitters.entrySet()) {
             try {
-                entry.getValue().send(SseEmitter.event().name(notification.type()).data(notification));
+                entry.getValue().send(SseEmitter.event().name(eventType).data(notification));
                 sent = true;
             } catch (IOException | IllegalStateException exception) {
                 unregister(userId, entry.getKey());

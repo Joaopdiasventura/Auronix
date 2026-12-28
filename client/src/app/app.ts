@@ -150,9 +150,8 @@ export class App {
   }
 
   private createToast(event: NotificationStreamEvent): ToastNotification {
-    const amount = formatCurrency(event.data.amount);
-
     if (event.type == NotificationEventType.TransferCompleted) {
+      const amount = formatCurrency(event.data.amount);
       return {
         id: event.id,
         title: 'Transferência concluída',
@@ -162,13 +161,25 @@ export class App {
       };
     }
 
-    return {
-      id: event.id,
-      title: 'Movimentação da conta',
-      message: `Operação registrada · ${amount}`,
-      route: ['/transfer', event.data.transactionId],
-      variant: 'info',
-    };
+    if (event.type == NotificationEventType.TransferRequestUpdated) {
+      const descriptions: Record<typeof event.data.status, string> = {
+        PENDING_EVALUATION: 'Sua transferência está sendo avaliada.',
+        UNDER_REVIEW: 'Sua transferência está em análise.',
+        REJECTED: 'Sua transferência não foi concluída.',
+        COMPLETED: 'Sua transferência foi concluída.',
+        TECHNICAL_FAILURE: 'Não foi possível processar sua transferência.',
+      };
+      const completed = event.data.status == 'COMPLETED';
+      return {
+        id: event.id,
+        title: completed ? 'Transferência concluída' : 'Atualização da transferência',
+        message: descriptions[event.data.status],
+        route: ['/transfer/request', event.data.requestId],
+        variant: completed ? 'success' : event.data.status == 'REJECTED' ? 'error' : 'info',
+      };
+    }
+
+    throw new Error('Unsupported notification type');
   }
 
   private isDocumentVisible(): boolean {

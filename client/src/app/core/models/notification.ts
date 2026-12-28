@@ -9,12 +9,23 @@ export interface TransferCompletedNotificationData {
   type: string;
 }
 
-export interface NotificationEventDataMap {
-  [NotificationEventType.TransferCompleted]: TransferCompletedNotificationData;
+export interface TransferRequestUpdatedNotificationData {
+  requestId: string;
+  status: 'PENDING_EVALUATION' | 'UNDER_REVIEW' | 'REJECTED' | 'COMPLETED' | 'TECHNICAL_FAILURE';
+  updatedAt: string;
+  type: string;
 }
 
-export interface NotificationStreamEvent<T extends NotificationEventType = NotificationEventType> {
-  id: string;
-  type: T;
-  data: NotificationEventDataMap[T];
+export interface NotificationEventDataMap {
+  [NotificationEventType.TransferCompleted]: TransferCompletedNotificationData;
+  [NotificationEventType.TransferRequestUpdated]: TransferRequestUpdatedNotificationData;
 }
+
+export type NotificationStreamEvent<T extends NotificationEventType = NotificationEventType> =
+  T extends NotificationEventType
+    ? {
+        id: string;
+        type: T;
+        data: NotificationEventDataMap[T];
+      }
+    : never;

@@ -1,0 +1,35 @@
+<section class="page-shell" [attr.aria-busy]="isLoading() ? 'true' : null">
+  <app-page-header kicker="Transferências" title="Estado da transferência">
+    <a class="button button--ghost" pageHeaderActions routerLink="/transfer">Voltar ao extrato</a>
+  </app-page-header>
+
+  @if (errorMessage()) {
+    <div class="alert alert--error" aria-live="polite"><p>{{ errorMessage() }}</p></div>
+  }
+
+  <article class="request-status surface-card" aria-live="polite">
+    @if (isLoading() && !request()) {
+      <app-skeleton height="0.8rem" width="9rem" />
+      <app-skeleton height="1.5rem" width="14rem" />
+      <app-skeleton height="0.95rem" width="100%" />
+    } @else if (request(); as currentRequest) {
+      <span class="section-kicker">{{ statusLabel() }}</span>
+      <h2>{{ formatAmount(currentRequest.amount) }}</h2>
+      <p>{{ statusDescription() }}</p>
+      <dl>
+        <div>
+          <dt>Identificador</dt>
+          <dd>{{ currentRequest.id }}</dd>
+        </div>
+        <div>
+          <dt>Solicitada em</dt>
+          <dd>{{ formatDate(currentRequest.createdAt) }}</dd>
+        </div>
+        <div>
+          <dt>Última atualização</dt>
+          <dd>{{ formatDate(currentRequest.updatedAt) }}</dd>
+        </div>
+      </dl>
+    }
+  </article>
+</section>

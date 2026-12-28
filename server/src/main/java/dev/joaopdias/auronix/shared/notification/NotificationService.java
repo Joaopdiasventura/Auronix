@@ -13,6 +13,9 @@ import dev.joaopdias.auronix.core.account.AccountRepository;
 import dev.joaopdias.auronix.core.transaction.events.TransactionCompletedEvent;
 import dev.joaopdias.auronix.shared.notification.dto.RealtimeNotificationDto;
 import dev.joaopdias.auronix.shared.notification.dto.TransactionNotificationDto;
+import dev.joaopdias.auronix.core.transaction.events.TransferRequestStateEvent;
+import dev.joaopdias.auronix.shared.notification.dto.RealtimeTransferRequestNotificationDto;
+import dev.joaopdias.auronix.shared.notification.dto.TransferRequestNotificationDto;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -46,6 +49,20 @@ public class NotificationService {
         accountRepository.findUserIdById(event.payeeAccountId()).ifPresent(userIds::add);
 
         userIds.forEach(userId -> publishRealtimeNotification(userId, notification));
+    }
+
+    public void notifyTransferRequestUpdated(TransferRequestStateEvent event) {
+        TransferRequestNotificationDto notification = new TransferRequestNotificationDto(
+            event.requestId(), event.status(), event.updatedAt(), "transfer.request.updated"
+        );
+        try {
+            RealtimeTransferRequestNotificationDto realtime = new RealtimeTransferRequestNotificationDto(
+                event.payerUserId(), notification
+            );
+            redisTemplate.convertAndSend(realtimeNotificationsTopic.getTopic(), objectMapper.writeValueAsString(realtime));
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("Nao foi possivel publicar notificacao de estado de transferencia", exception);
+        }
     }
 
     private void publishRealtimeNotification(UUID userId, TransactionNotificationDto notification) {

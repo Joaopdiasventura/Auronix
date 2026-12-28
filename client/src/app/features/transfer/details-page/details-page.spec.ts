@@ -7,10 +7,12 @@ import { AuthService } from '../../../core/services/auth/auth.service';
 import { NotificationService } from '../../../core/services/notification/notification.service';
 import { TransferService } from '../../../core/services/transfer/transfer.service';
 import { TransferDetailsPage } from './details-page';
+import { NotificationEventType } from '../../../core/enums/notification/notification-event-type.enum';
+import { NotificationStreamEvent } from '../../../core/models/notification';
 
 describe('TransferDetailsPage', () => {
   let fixture: ComponentFixture<TransferDetailsPage>;
-  let transferRefresh$: Subject<{ data: { transactionId: string } }>;
+  let transferRefresh$: Subject<NotificationStreamEvent>;
 
   const transferDetails = {
     id: 'transfer-id',
@@ -138,8 +140,15 @@ describe('TransferDetailsPage', () => {
     await createComponent();
 
     transferRefresh$.next({
+      id: 'event-id',
+      type: NotificationEventType.TransferCompleted,
       data: {
         transactionId: 'transfer-id',
+        amount: 5000,
+        payerAccountId: 'account-id',
+        payeeAccountId: 'payee-id',
+        createdAt: '2026-03-29T09:58:00.000Z',
+        type: NotificationEventType.TransferCompleted,
       },
     });
     fixture.detectChanges();

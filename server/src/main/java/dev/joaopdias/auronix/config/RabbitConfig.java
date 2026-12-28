@@ -28,6 +28,11 @@ public class RabbitConfig {
     }
 
     @Bean
+    public Queue transferRequestUpdatedQueue() {
+        return new Queue(RabbitNames.TRANSFER_REQUEST_UPDATED_QUEUE, true);
+    }
+
+    @Bean
     public Queue paymentRequestExpirationQueue() {
         return new Queue(RabbitNames.PAYMENT_REQUEST_EXPIRATION_QUEUE, true);
     }
@@ -62,6 +67,13 @@ public class RabbitConfig {
             .bind(transactionCompletedQueue)
             .to(transactionExchange)
             .with(RabbitNames.TRANSACTION_COMPLETED_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding transferRequestUpdatedBinding(Queue transferRequestUpdatedQueue, DirectExchange transactionExchange) {
+        return BindingBuilder.bind(transferRequestUpdatedQueue)
+            .to(transactionExchange)
+            .with(RabbitNames.TRANSFER_REQUEST_UPDATED_ROUTING_KEY);
     }
 
     @Bean

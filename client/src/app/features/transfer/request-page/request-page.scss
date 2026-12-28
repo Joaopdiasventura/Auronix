@@ -1,0 +1,38 @@
+.request-status {
+  display: grid;
+  gap: 1rem;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.request-status h2,
+.request-status p {
+  margin: 0;
+}
+
+.request-status h2 {
+  font-size: clamp(2rem, 7vw, 3.5rem);
+}
+
+.request-status dl {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+}
+
+.request-status dl > div {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.request-status dt {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.request-status dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

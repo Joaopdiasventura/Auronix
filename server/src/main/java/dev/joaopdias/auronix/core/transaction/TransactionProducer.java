@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import dev.joaopdias.auronix.config.RabbitNames;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.transaction.events.TransactionCompletedEvent;
+import dev.joaopdias.auronix.core.transaction.events.TransferRequestStateEvent;
 import dev.joaopdias.auronix.shared.outbox.OutboxService;
 
 @Component
@@ -31,6 +32,17 @@ public class TransactionProducer {
             event.transactionId(),
             RabbitNames.TRANSACTION_EXCHANGE,
             RabbitNames.TRANSACTION_COMPLETED_ROUTING_KEY,
+            event
+        );
+    }
+
+    public void publishTransferRequestUpdated(TransferRequestStateEvent event) {
+        outboxService.enqueue(
+            event.eventId(),
+            RabbitNames.TRANSFER_REQUEST_UPDATED_ROUTING_KEY,
+            event.requestId(),
+            RabbitNames.TRANSACTION_EXCHANGE,
+            RabbitNames.TRANSFER_REQUEST_UPDATED_ROUTING_KEY,
             event
         );
     }

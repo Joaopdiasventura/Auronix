@@ -1,0 +1,73 @@
+name: Auronix CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Fraud model job
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install locked Python tooling
+        run: python -m pip install uv==0.14.0
+      - name: Validate and test the model module
+        working-directory: models
+        run: |
+          uv sync --locked --extra test
+          uv run pytest
+      - name: Build the training job container
+        run: docker build -t auronix-fraud:${{ github.sha }} ./models
+
+  java:
+    name: Spring Boot and PostgreSQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Test the Java module
+        working-directory: server
+        run: ./mvnw -B test
+      - name: Require PostgreSQL integration tests
+        working-directory: server
+        run: |
+          docker ps
+          ./mvnw -B -Dtest=FinancePostgresIntegrationTest test
+          report="target/surefire-reports/TEST-dev.joaopdias.auronix.integration.FinancePostgresIntegrationTest.xml"
+          test -f "$report"
+          grep -q 'skipped="0"' "$report"
+          grep -q 'failures="0"' "$report"
+          grep -q 'errors="0"' "$report"
+
+  client:
+    name: Angular client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+          cache-dependency-path: client/yarn.lock
+      - name: Install locked client dependencies
+        working-directory: client
+        run: yarn install --frozen-lockfile
+      - name: Test client
+        working-directory: client
+        run: yarn test --watch=false
+      - name: Build client
+        working-directory: client
+        run: yarn build

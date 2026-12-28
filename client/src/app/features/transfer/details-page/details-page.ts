@@ -72,8 +72,12 @@ export class TransferDetailsPage {
       .connect()
       .pipe(takeUntilDestroyed())
       .subscribe((event) => {
-        if (event.data.transactionId != this.transferId) return;
-        this.loadTransfer(false);
+        if (
+          event.type == 'transaction.completed' &&
+          event.data.transactionId == this.transferId
+        ) {
+          this.loadTransfer(false);
+        }
       });
   }
 

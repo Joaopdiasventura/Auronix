@@ -73,7 +73,7 @@ export class NotificationService {
         id,
         type: eventType,
         data: payload,
-      };
+      } as NotificationStreamEvent<T>;
     } catch {
       return null;
     }

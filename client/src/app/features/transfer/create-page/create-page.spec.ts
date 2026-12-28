@@ -109,7 +109,13 @@ describe('TransferCreatePage', () => {
         },
       }),
     );
-    transferService.create.mockReturnValue(of(null));
+    transferService.create.mockReturnValue(of({
+      id: 'request-id',
+      status: 'PENDING_EVALUATION',
+      amount: 3500,
+      createdAt: '2026-03-29T10:00:00.000Z',
+      updatedAt: '2026-03-29T10:00:00.000Z',
+    }));
     accountService.findIdByUserEmail.mockReturnValue(of('payee-account-id'));
   });
 
@@ -216,7 +222,7 @@ describe('TransferCreatePage', () => {
       payeeAccountId: 'payee-account-id',
       amount: 3500,
     });
-    expect(router.navigate).toHaveBeenCalledWith(['/transfer']);
+    expect(router.navigate).toHaveBeenCalledWith(['/transfer/request', 'request-id']);
   });
 
   it('resolves the payee by email and allows value editing', async () => {

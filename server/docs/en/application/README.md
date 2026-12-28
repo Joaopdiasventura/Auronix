@@ -8,6 +8,7 @@ Application code lives under `src/main/java/dev/joaopdias/auronix`.
 - `core.user`: registration, login, token refresh, profile update, deletion, DTOs, entity, and repository.
 - `core.account`: account creation and lookup, JPA entity, DTO, and repository with pessimistic locking queries.
 - `core.transaction`: transfer validation, asynchronous settlement, ledger entity, events, outbox-backed producer, RabbitMQ consumer, DTOs, and repository.
+- `core.fraud`: persisted transfer request states, schema-versioned Java feature assembly and scoring, active PostgreSQL model loading, and fraud decision audit fields.
 - `core.paymentrequest`: payment request creation, active lookup, delayed expiration event, outbox-backed producer, RabbitMQ consumer, entity, DTOs, and repository.
 - `shared.outbox`: transactional event storage, claiming, publishing, retry, and RabbitMQ message creation.
 - `shared.messaging`: processed-event table and idempotent consumer wrapper.
@@ -33,6 +34,7 @@ The API handles authentication, account lookup, transfer initiation, asynchronou
 | `POST` | `/transaction` | Validate and enqueue transfer creation | Cookie |
 | `GET` | `/transaction` | Return pageable transactions for authenticated user | Cookie |
 | `GET` | `/transaction/{id}` | Return one transaction visible to the user | Cookie |
+| `GET` | `/transaction/request/{id}` | Return the owning payer's transfer evaluation and settlement state | Cookie |
 | `POST` | `/payment-request` | Create payment request | Cookie |
 | `GET` | `/payment-request/{id}` | Return active payment request | Cookie |
 | `GET` | `/notifications/stream` | Open SSE notification stream | Cookie |
@@ -61,3 +63,17 @@ Domain services do not send RabbitMQ messages directly. Producers write `OutboxE
 - Account rows use JPA `@Version`; settlement also uses `PESSIMISTIC_WRITE` locks in deterministic account-id order.
 - Payment requests expire through a RabbitMQ delay queue and dead-letter routing.
 - SSE emitters are process-local; Redis stores connection metadata and distributes realtime notifications through Pub/Sub.
+
+## Fraud Detection Lifecycle
+
+The offline module in `models/` creates and validates synthetic JSONL attempts. It trains logistic regression with a temporal split, selects a review-only threshold from validation data, evaluates on a held-out test interval, and publishes an inactive JSON candidate to PostgreSQL. The Python job is run as a bounded CLI or container task. It does not expose a scoring API.
+
+Flyway migration `V2__fraud_detection.sql` creates the registry and request state tables even when Hibernate schema update is disabled. Legacy schemas are baselined at version 1. Configure `FLYWAY_DATABASE_USERNAME` and `FLYWAY_DATABASE_PASSWORD` for the migration owner separately from the application `DATABASE_USERNAME` and `DATABASE_PASSWORD`. The model publisher role can insert candidates and call an audited promotion function. The application role reads `fraud_active_model` and writes transfer request decisions; it cannot publish or promote models. Candidate activation is atomic and the partial unique index prevents more than one active model. Java checks the model payload SHA-256, algorithm, feature schema, and ordered feature allowlist before replacing the in-memory active model.
+
+`POST /transaction` persists a `PENDING_EVALUATION` request and its `transfer.create` outbox event in one transaction. The migration backfills earlier completed ledger transfers into attempt history. The consumer calculates features before entering settlement's account-lock transaction. It uses persisted transfer requests from every state as attempt history, the same 1-hour, 24-hour, and 30-day windows as the simulator, and a 5,000 minor-unit median fallback. Above-threshold decisions move to `UNDER_REVIEW`; they do not settle or automatically decline. Missing model and processing failures move to `TECHNICAL_FAILURE`. For a low score, settlement retains the existing deterministic account locks, balance revalidation, ledger insert, and completed-event outbox. A failed balance revalidation becomes `REJECTED`.
+
+`GET /transaction/request/{id}` returns only customer-facing state, amount, and timestamps to the owning payer. It does not return score, threshold, model version, or internal reason codes. Review, rejection, completion, and technical failure state changes use an outbox event and idempotent RabbitMQ consumer before SSE delivery. The transfer request screen refreshes from that event.
+
+Feature schema version 1 and the Java/Python scoring contract are tested with a fixed vector at absolute score tolerance `1e-12`. The features are amount in minor units, account age, prior outgoing attempt counts, minutes since the prior attempt, first transfer to the beneficiary in 30 days, and the count of prior attempts to that beneficiary. Counts include attempts that were later reviewed, rejected, or failed. Synthetic scenarios are labels for evaluation only and never model features.
+
+Synthetic metrics only measure how well the model recovers patterns built into this simulator. They do not prove real-world fraud performance, and the review threshold does not authorize automatic transaction blocking.

@@ -3,6 +3,7 @@ import { TransferCreatePage } from './create-page/create-page';
 import { TransferDetailsPage } from './details-page/details-page';
 import { TransferKeyPage } from './key-page/key-page';
 import { TransferListPage } from './list-page/list-page';
+import { TransferRequestPage } from './request-page/request-page';
 import { routes } from './transfer.routes';
 import { TransferScanPage } from './scan-page/scan-page';
 
@@ -13,6 +14,7 @@ describe('transfer routes', () => {
       { path: 'key', component: TransferKeyPage, canActivate: [AuthGuard] },
       { path: 'scan', component: TransferScanPage, canActivate: [AuthGuard] },
       { path: 'create', component: TransferCreatePage, canActivate: [AuthGuard] },
+      { path: 'request/:id', component: TransferRequestPage, canActivate: [AuthGuard] },
       { path: ':id', component: TransferDetailsPage, canActivate: [AuthGuard] },
     ]);
   });

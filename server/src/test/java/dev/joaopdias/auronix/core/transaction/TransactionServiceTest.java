@@ -35,6 +35,9 @@ import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionStatus;
 import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionType;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.transaction.events.TransactionCompletedEvent;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
+import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
 import dev.joaopdias.auronix.core.user.entities.User;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +57,9 @@ class TransactionServiceTest {
     @Mock
     private AccountRepository accountRepository;
 
+    @Mock
+    private FraudTransferRequestRepository fraudTransferRequestRepository;
+
     @InjectMocks
     private TransactionService transactionService;
 
@@ -70,6 +76,8 @@ class TransactionServiceTest {
     void createPublishesTransferEventWhenValid() {
         when(accountRepository.findByUserId(PAYER_USER_ID)).thenReturn(Optional.of(payerAccount));
         when(accountRepository.findById(PAYEE_ACCOUNT_ID)).thenReturn(Optional.of(payeeAccount));
+        when(fraudTransferRequestRepository.save(any(FraudTransferRequest.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
 
         transactionService.create(PAYER_USER_ID, new CreateTransferDto(PAYEE_ACCOUNT_ID, 300L));
 
@@ -79,6 +87,10 @@ class TransactionServiceTest {
         assertThat(eventCaptor.getValue().payerUserId()).isEqualTo(PAYER_USER_ID);
         assertThat(eventCaptor.getValue().payeeAccountId()).isEqualTo(PAYEE_ACCOUNT_ID);
         assertThat(eventCaptor.getValue().amount()).isEqualTo(300L);
+        ArgumentCaptor<FraudTransferRequest> requestCaptor = ArgumentCaptor.forClass(FraudTransferRequest.class);
+        verify(fraudTransferRequestRepository).save(requestCaptor.capture());
+        assertThat(requestCaptor.getValue().getId()).isEqualTo(eventCaptor.getValue().eventId());
+        assertThat(requestCaptor.getValue().getStatus()).isEqualTo(FraudTransferStatus.PENDING_EVALUATION);
     }
 
     @Test
@@ -118,16 +130,16 @@ class TransactionServiceTest {
     }
 
     @Test
-    void createThrowsBadRequestWhenBalanceIsInsufficient() {
+    void createPersistsRequestBeforeSettlementRevalidatesBalance() {
         when(accountRepository.findByUserId(PAYER_USER_ID)).thenReturn(Optional.of(payerAccount));
+        when(accountRepository.findById(PAYEE_ACCOUNT_ID)).thenReturn(Optional.of(payeeAccount));
+        when(fraudTransferRequestRepository.save(any(FraudTransferRequest.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertStatus(
-            () -> transactionService.create(PAYER_USER_ID, new CreateTransferDto(PAYEE_ACCOUNT_ID, 1001L)),
-            HttpStatus.BAD_REQUEST
-        );
+        transactionService.create(PAYER_USER_ID, new CreateTransferDto(PAYEE_ACCOUNT_ID, 1001L));
 
-        verify(accountRepository, never()).findById(any());
-        verify(transactionProducer, never()).publishCreateTransfer(any());
+        verify(fraudTransferRequestRepository).save(any(FraudTransferRequest.class));
+        verify(transactionProducer).publishCreateTransfer(any());
     }
 
     @Test

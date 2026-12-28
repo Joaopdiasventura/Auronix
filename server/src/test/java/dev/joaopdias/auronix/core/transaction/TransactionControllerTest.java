@@ -20,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import dev.joaopdias.auronix.core.transaction.dto.CreateTransferDto;
+import dev.joaopdias.auronix.core.fraud.FraudTransferRequestService;
 import dev.joaopdias.auronix.shared.security.AuthenticatedUser;
 import dev.joaopdias.auronix.shared.services.SecurityService;
 
@@ -34,6 +35,9 @@ class TransactionControllerTest {
 
     @MockitoBean
     private TransactionService transactionService;
+
+    @MockitoBean
+    private FraudTransferRequestService fraudTransferRequestService;
 
     @MockitoBean
     private SecurityService securityService;
