@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 jobs:
-  python:
+  models:
     name: Fraud model job
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -33,7 +33,7 @@ jobs:
       - name: Build the training job container
         run: docker build -t auronix-fraud:${{ github.sha }} ./models
 
-  java:
+  server:
     name: Spring Boot and PostgreSQL
     runs-on: ubuntu-latest
     timeout-minutes: 30
