@@ -4,6 +4,9 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import dev.joaopdias.auronix.config.RabbitNames;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.fraud.FraudDecision;
@@ -17,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class TransactionConsumer {
+
+    private static final Logger logger = LoggerFactory.getLogger(TransactionConsumer.class);
 
     @Autowired
     private IdempotentMessageService idempotentMessageService;
@@ -32,21 +37,27 @@ public class TransactionConsumer {
 
     @RabbitListener(queues = RabbitNames.TRANSFER_CREATE_QUEUE)
     public void handleCreateTransfer(CreateTransferEvent event) {
-        if (!fraudTransferRequestService.isPending(event.eventId())) return;
+        if (!fraudTransferRequestService.isPending(event.eventId()))
+            return;
         try {
             FraudDecision decision = fraudScoringService.evaluate(event);
-            if (fraudTransferRequestService.recordDecision(event.eventId(), decision) != FraudDecisionResult.APPROVE_FOR_SETTLEMENT) return;
+            if (fraudTransferRequestService.recordDecision(event.eventId(),
+                    decision) != FraudDecisionResult.APPROVE_FOR_SETTLEMENT)
+                return;
             idempotentMessageService.process(
-                event.eventId(),
-                "transfer.create",
-                event.payeeAccountId(),
-                () -> fraudTransferWorkflowService.settle(event)
-            );
+                    event.eventId(),
+                    "transfer.create",
+                    event.payeeAccountId(),
+                    () -> fraudTransferWorkflowService.settle(event));
         } catch (FraudModelUnavailableException exception) {
             fraudTransferRequestService.markTechnicalFailure(event.eventId(), "MODEL_UNAVAILABLE");
         } catch (ResponseStatusException exception) {
             fraudTransferRequestService.reject(event.eventId(), "SETTLEMENT_REVALIDATION_FAILED");
         } catch (RuntimeException exception) {
+            logger.error(
+                    "Transfer processing failed for eventId={}",
+                    event.eventId(),
+                    exception);
             fraudTransferRequestService.markTechnicalFailure(event.eventId(), "PROCESSING_FAILURE");
         }
     }
