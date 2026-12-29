@@ -1,138 +1,56 @@
-# Operations
-
-## Environment Model
-
-```text
-Local development:
-root Docker Compose -> client, server, db, queue, cache
-
-Local Kubernetes validation:
-Kind -> Kustomize local overlay with in-cluster dependencies
-
-Production Kubernetes manifests:
-Auronix workloads -> external PostgreSQL, RabbitMQ, Redis endpoints
-
-Current GitHub Actions main deployment:
-self-hosted Docker runner -> one auronix-server container by published digest
-```
-
-Docker Compose is the normal local runtime. Kind is a validation layer for Kubernetes behavior. Production Kubernetes manifests are prepared for EKS-style use with external dependencies, but the current workflow does not deploy them to EKS.
+# Operations and validation
 
 ## Local Compose
 
-From the repository root, start the local topology:
+From the repository root, start the complete local application stack with `make up`. Client traffic goes to `/api`; Nginx proxies to the server using the Compose service URL at runtime. Stop containers and keep named volumes with `make down`. The separate `make clean-local-volumes` command deletes the local database and broker volumes.
 
-```powershell
-make up
+Run the local startup and smoke checks with:
+
+```sh
+bash server/scripts/validate-local.sh
 ```
 
-Run the local validation script:
+This starts local Compose services, waits for PostgreSQL, RabbitMQ, Redis, server, and client health, checks the client API proxy and server probes, then runs Maven tests and package. The script does not remove local volumes.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-local.ps1
+## Local tests and images
+
+```sh
+cd server
+./mvnw test
+./mvnw package -DskipTests
+cd ..
+docker build -t auronix-server:local ./server
+docker build --build-arg API_URL=/api -t auronix-client:local ./client
 ```
 
-`validate-local.ps1` checks Docker and Compose, validates Compose config, starts containers, waits for `db`, `queue`, `cache`, and `server` health, runs `smoke-local.ps1`, then runs Maven tests and Maven package.
+Run the PostgreSQL Testcontainers integration suite with `bash server/scripts/validate-testcontainers.sh`.
 
-`smoke-local.ps1` verifies:
+## Offline infrastructure validation
 
-- `http://localhost:8080/actuator/health`
-- `http://localhost:8080/actuator/health/liveness`
-- `http://localhost:8080/actuator/health/readiness`
-- PostgreSQL with `pg_isready`
-- RabbitMQ with `rabbitmq-diagnostics ping` and `check_port_connectivity`
-- Redis with `redis-cli ping`
+Run Terraform and Kubernetes validation before any cloud preflight:
 
-Stop the local stack and preserve its named volumes:
-
-```powershell
-make down
+```sh
+make validate-terraform
+make validate-k8s
+make validate
 ```
 
-Use `make clean-local-volumes` only when you intentionally want to remove persisted local database and broker data. See the root README for `.env` setup, client access, and the fraud-model bootstrap.
+The scripts use paths relative to themselves, so they work from any current directory. `validate-all.sh --skip-compose` runs Maven, Testcontainers, both local image builds, offline Kustomize/kubeconform checks, Terraform tests, and Trivy. Add `--include-kind` to run the disposable local Kind integration check.
 
-## Build and Test Commands
+## Kind integration
 
-```powershell
-.\mvnw.cmd test
-.\mvnw.cmd package -DskipTests
-docker build -t auronix-server:local .
+```sh
+make validate-kind
 ```
 
-On Unix-like shells, use `./mvnw` instead of `.\mvnw.cmd`.
+The script only uses the named `kind-auronix-validation` context after verifying its API URL is loopback. It does not switch kubeconfig context or contact AWS. By default it deletes a cluster it created and preserves an existing one. `--keep-cluster` retains a newly created local cluster; `--destroy-cluster` explicitly deletes the named local cluster when finished.
 
-## Testcontainers Validation
+## AWS preflight
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-testcontainers.ps1
-```
+After local checks, configure separate ignored backend and tfvars files for AWS and Kubernetes. Run `AURONIX_EXPECTED_AWS_ACCOUNT=123456789012 AURONIX_AWS_REGION=us-east-1 AURONIX_ENVIRONMENT=staging make aws-preflight` from a VPC-connected runner or an approved VPN/SSM path. The expected 12-digit account is required; the script verifies AWS identity/account and selected region, plans both Terraform roots into saved files, reports creates/updates/replacements/deletes and stops on destructive changes, checks EKS access, then server-side dry-runs and diffs the rendered full production/staging overlay. It never applies or destroys resources. The Kubernetes API and PostgreSQL remain private.
 
-The script requires Docker, runs only `FinancePostgresIntegrationTest`, verifies that the Surefire XML report exists, and fails if the test count is zero or if any `skipped`, `failures`, or `errors` value is non-zero.
+## Persistence and service notes
 
-## Full Local/Offline Pipeline
+PostgreSQL and RabbitMQ are single-replica StatefulSets with retained EBS PVCs in AWS. Pod replacement can recover the volume; it does not provide failover or backup. Redis is ephemeral cache state. Use an authorized in-VPC PostgreSQL backup runner, encrypted/versioned S3 storage, and tested restore procedures. The external fraud-model CLI needs a private route to PostgreSQL; it is not a Kubernetes workload.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-all.ps1
-```
-
-`validate-all.ps1` runs:
-
-1. `git diff --check`.
-2. Maven tests.
-3. Maven package.
-4. `docker compose config --quiet`.
-5. Optional full Compose validation unless `-SkipCompose` is used.
-6. Testcontainers validation.
-7. Docker image build.
-8. Kubernetes offline validation.
-9. Terraform validation.
-10. Optional Kind validation when `-IncludeKind` is supplied.
-
-## Kubernetes
-
-Offline validation:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-k8s-offline.ps1
-```
-
-Kind validation:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-k8s-kind.ps1
-```
-
-Useful Kubernetes checks when a context is intentionally selected:
-
-```powershell
-kubectl rollout status deployment/server -n auronix
-kubectl rollout history deployment/server -n auronix
-kubectl rollout undo deployment/server -n auronix
-kubectl get pods -n auronix
-kubectl logs -n auronix deployment/server
-```
-
-## Terraform and AWS Validation
-
-Offline Terraform validation:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-terraform.ps1
-```
-
-Connected AWS validation:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-aws.ps1
-```
-
-The AWS script first validates identity with `aws sts get-caller-identity`. If credentials are unavailable or expired, it exits before Terraform plan, EKS, kubeconfig, or kubectl connected operations.
-
-## Operational Notes
-
-- `/actuator/health/liveness` should reflect the running process.
-- `/actuator/health/readiness` includes dependency readiness when probe groups are enabled.
-- RabbitMQ redeliveries are expected; consumers using the shared wrapper deduplicate by `eventId`.
-- Outbox rows that are `PENDING` or timed-out `PROCESSING` are retried by the scheduler.
-- Redis Pub/Sub notifications are not durable; clients should use HTTP endpoints to recover persisted state after reconnecting.
-- `terraform apply`, `terraform destroy`, and external `kubectl apply` are not part of local validation scripts.
+The Spring readiness endpoint includes DB, RabbitMQ, Redis, and process state. Liveness is process-focused. RabbitMQ redeliveries are expected and consumers deduplicate by event ID. Redis Pub/Sub is not durable; clients can recover persisted state over HTTP after reconnecting.

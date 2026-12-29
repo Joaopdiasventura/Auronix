@@ -16,7 +16,7 @@ services:
       - "${AURONIX_DB_HOST_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./scripts/postgres-init.sh:/docker-entrypoint-initdb.d/10-auronix-roles.sh:ro
+      - ./server/k8s/base/postgres-init.sh:/docker-entrypoint-initdb.d/10-auronix-roles.sh:ro
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
@@ -103,8 +103,8 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile
-      args:
-        API_URL: ${AURONIX_CLIENT_API_URL:-http://localhost:${AURONIX_SERVER_PORT:-8080}}
+    environment:
+      API_UPSTREAM: server:${AURONIX_SERVER_PORT:-8080}
     restart: unless-stopped
     ports:
       - "${AURONIX_CLIENT_PORT:-4200}:80"

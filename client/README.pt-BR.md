@@ -283,7 +283,7 @@ sequenceDiagram
 | Autenticação por cookie com decodificação no servidor | Evita armazenamento de token no navegador e mantém autoridade de sessão no backend | Exige configuração coordenada de cookies, CORS e deployment no servidor |
 | SSE para notificações | Atualizações em tempo real eficientes e unidirecionais | Menos flexível que canais full-duplex e atualmente sem estratégia explícita de reconnect no cliente |
 | Paginação por cursor para transferências | Paginação estável sob escritas concorrentes e históricos grandes | Mais complexa que offset pagination para debugging e inspeção manual de API |
-| Definição de `API_URL` em tempo de build | Acoplamento simples e explícito ao ambiente durante os builds | Menos flexível para deployment do que injeção de configuração em tempo de execução |
+| Caminho `API_URL` relativo definido no build | A mesma imagem do cliente pode ser promovida entre ambientes | Nginx precisa do `API_UPSTREAM` correto no runtime |
 | `BarcodeDetector` mais fallback com `jsqr` | Melhor esforço de suporte por câmera entre navegadores | Adiciona avisos de otimização CommonJS e algum overhead de decodificação em tempo de execução |
 
 <details>
@@ -292,7 +292,7 @@ sequenceDiagram
 - **NgRx ou uma store de cliente maior**: justificável para fluxos mais amplos entre páginas, atualizações otimistas ou filas offline, mas atualmente é mais pesada do que a superfície de estado da aplicação.
 - **Paginação por offset**: mais simples de raciocinar, mas mais fraca em extratos ativos, em que novas transferências podem deslocar a janela entre requisições.
 - **WebSockets**: melhores para fluxos bidirecionais, mas desnecessários para o stream de notificações unidirecional atual.
-- **Arquivos de ambiente em runtime**: mais amigáveis para deployment, mas não estão presentes no sistema de build atual, que usa constantes `define` do Angular CLI.
+- **Arquivos de ambiente em runtime**: não são necessários para a origem da API; o navegador usa `/api` e Nginx escolhe o upstream no início do container.
 - **Leitura de QR puramente nativa do navegador**: ainda não é portável o suficiente porque a disponibilidade de `BarcodeDetector` varia.
 
 </details>
@@ -335,7 +335,7 @@ O deployment em produção deve tratar o cliente como um participante de borda n
 
 **Notas de segurança**
 
-- Como o cliente usa uma `API_URL` definida em tempo de compilação, a topologia de deployment importa. É necessário mesmo domínio de origem ou um comportamento de cookie cross-origin configurado com cuidado.
+- O cliente chama `/api` na mesma origem. Nginx encaminha ao servidor e mantém SSE sem buffering, deixando cookies e CORS na mesma origem do navegador.
 - Proteção contra CSRF, flags de cookie, regras de CORS, rate limiting e controles antifraude são preocupações do backend e não estão implementados neste repositório.
 - O cliente previne cenários óbvios de auto-pagamento, mas a aplicação transacional final deve permanecer no lado do servidor.
 
@@ -367,7 +367,7 @@ O próprio build de frontend é stateless e escala horizontalmente como assets e
 ### Configuração local
 
 1. Instale as dependências.
-2. Garanta que um backend compatível esteja em execução na origem de API configurada.
+2. Garanta que um backend compatível esteja disponível atrás do proxy Nginx `/api`.
 3. Inicie o servidor de desenvolvimento Angular.
 4. Autentique-se em `/user/login` ou crie uma nova conta em `/user/create`.
 
@@ -378,18 +378,16 @@ yarn start
 
 ### Ambiente e configuração
 
-Não há um fluxo de `.env` versionado neste repositório. A origem da API é injetada em tempo de build por meio de constantes `define` do Angular CLI em [`angular.json`](./angular.json).
+O bundle Angular usa o caminho relativo `/api` em [`angular.json`](./angular.json). O template Nginx da imagem Docker resolve `API_UPSTREAM` quando o container inicia, permitindo promover a mesma imagem sem rebuild por ambiente.
 
 | Configuração | Origem | Valor atual | Escopo |
 | --- | --- | --- | --- |
-| `API_URL` | `define` do build Angular | `http://localhost:3000` | Usada por `UserService`, `TransferService`, `PaymentRequestService` e `NotificationService` |
+| `API_URL` | `define` do build Angular | `/api` | Usada por `UserService`, `TransferService`, `PaymentRequestService` e `NotificationService` |
 
-Se uma origem de backend diferente for necessária, atualize as entradas `define.API_URL` nas configurações de build `development` e `production`:
+Se o nome interno do Service backend mudar, atualize o valor runtime `API_UPSTREAM` no container Nginx. Mantenha o caminho do navegador `/api`:
 
 ```json
-"define": {
-  "API_URL": "'https://api.example.com'"
-}
+API_UPSTREAM=auronix-server:8080
 ```
 
 ## Execução do Projeto

@@ -41,7 +41,7 @@
           "configurations": {
             "production": {
               "define": {
-                "API_URL": "'https://api-auronix.joaopdias.dev.br'"
+                "API_URL": "'/api'"
               },
               "budgets": [
                 {
@@ -59,7 +59,7 @@
             },
             "development": {
               "define": {
-                "API_URL": "'http://localhost:8080'"
+                "API_URL": "'/api'"
               },
               "optimization": false,
               "extractLicenses": false,

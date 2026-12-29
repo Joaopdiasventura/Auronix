@@ -1,2 +1,0 @@
-kubernetes_config_path    = "~/.kube/config"
-kubernetes_config_context = "replace-with-context"

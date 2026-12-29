@@ -1,61 +1,33 @@
 # Testing
 
-## Frameworks
+## Application tests
 
-The project uses Maven, JUnit Jupiter, Spring Boot test support, Mockito, AssertJ, MockMvc, Spring Security test support, Spring AMQP test support, H2, Spring Cloud Stream test binder, and Testcontainers PostgreSQL.
+The Spring module uses Maven, JUnit Jupiter, Mockito, AssertJ, MockMvc, and Testcontainers PostgreSQL. Run the Java suite with `cd server && ./mvnw test`. The focused PostgreSQL suite can be required with `bash server/scripts/validate-testcontainers.sh`; it fails if the test report is missing, empty, skipped, or has failures/errors.
 
-## Unit Tests
+The Angular client test and build are run in the root GitHub Actions workflow. The Python fraud-model tests remain in `models/` and do not depend on Kubernetes.
 
-Most service, producer, consumer, DTO, entity, security, notification, outbox, and configuration tests use JUnit with Mockito and AssertJ. These tests verify local behavior such as validation, collaborator calls, event metadata, outbox state transitions, idempotent consumer branching, JWT handling, CORS, and RabbitMQ topology.
+## Infrastructure checks
 
-## Spring Controller and Integration Tests
+Kubernetes offline validation renders `local`, `staging`, and `production` using `kubectl kustomize`, checks that client, server, PostgreSQL, RabbitMQ, and Redis are present, checks that no model workload is rendered, and runs strict kubeconform (local executable or Docker fallback):
 
-Controller tests use `@WebMvcTest`, `@AutoConfigureMockMvc(addFilters = false)`, `MockMvc`, and `@MockitoBean` collaborators to verify HTTP status codes, JSON payloads, cookies, async SSE request handling, and route behavior.
-
-`AuronixApplicationTests` uses `@SpringBootTest` to verify that the Spring context loads with the test configuration.
-
-## H2 Test Layer
-
-`src/test/resources/application.properties` configures H2 in memory with PostgreSQL compatibility mode, a test-only Flyway schema, and Hibernate `validate`. Hibernate does not create or drop test tables. It also disables RabbitMQ listeners and Rabbit/Redis health checks, points RabbitMQ/Redis to invalid endpoints, disables the outbox publisher, and disables Redis subscription.
-
-H2 is useful for fast Spring tests, but it is not the only persistence layer tested. It cannot fully prove PostgreSQL-specific locking, native SQL conflict handling, or check-constraint behavior.
-
-## PostgreSQL with Testcontainers
-
-`FinancePostgresIntegrationTest` uses `@Testcontainers(disabledWithoutDocker = true)` and a `postgres:17-alpine` container. It overrides datasource properties through `@DynamicPropertySource`; the empty container uses the standard production `classpath:db/migration` location, applies only V1, and Hibernate validates that schema. H2 tests use a separate `src/test/resources/db/test-migration` fixture, which is not part of production Flyway locations.
-
-The current test verifies PostgreSQL-specific behavior:
-
-- A negative account balance is rejected by the database check constraint.
-- Concurrent duplicate `processed_events` inserts for the same `eventId` result in exactly one successful insert because of `on conflict (event_id) do nothing` and the uniqueness constraint.
-- An outbox row created in the same transaction as a business write rolls back when the business transaction rolls back.
-
-The current Testcontainers class does not execute the full transfer settlement path under concurrent transfers. The deterministic pessimistic locking behavior is covered by unit-level tests and repository code inspection, while PostgreSQL integration currently focuses on constraints, idempotency insertion atomicity, and transaction rollback.
-
-## Mandatory Testcontainers Script
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-testcontainers.ps1
+```sh
+bash server/scripts/validate-k8s-offline.sh
 ```
 
-The script requires Docker by running `docker ps`, executes:
+Terraform validation runs formatting, backend-free initialization, validation, mocked-provider tests, and Trivy configuration scanning for both roots:
 
-```powershell
-.\mvnw.cmd -q -Dtest=FinancePostgresIntegrationTest test
+```sh
+bash server/scripts/validate-terraform.sh
 ```
 
-Then it reads `target/surefire-reports/TEST-dev.joaopdias.auronix.integration.FinancePostgresIntegrationTest.xml` and fails if no tests were discovered or if `failures`, `errors`, or `skipped` are non-zero. CI performs the same mandatory check after the regular Maven test run.
+Kind integration builds and loads client/server images locally and exercises client-to-server routing, health probes, dependency connectivity, PVC binding and data retention during pod replacement, server rollout/rollback, and the absence of a training workload:
 
-## Standard Commands
-
-```bash
-./mvnw test
-./mvnw package -DskipTests
+```sh
+bash server/scripts/validate-k8s-kind.sh
 ```
 
-On Windows:
+The Kind script only targets a verified loopback `kind-NAME` context. It does not use the current context or AWS. For cloud-connected plans and server-side dry-run/diff, use `bash server/scripts/validate-aws.sh` only after the local validation sequence; that script is read-only.
 
-```powershell
-.\mvnw.cmd test
-.\mvnw.cmd package -DskipTests
-```
+## CI limits
+
+GitHub Actions runs tests, local image builds, Kustomize rendering, Terraform format/validate/test, and Trivy. Workflows do not authenticate to AWS or external Kubernetes, publish images, upload build/workflow artifacts, or apply/destroy infrastructure.

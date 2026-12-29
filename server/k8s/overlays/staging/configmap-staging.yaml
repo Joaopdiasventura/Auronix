@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auronix-config
+  namespace: auronix
+data:
+  CLIENT_URLS: https://__AURONIX_INGRESS_HOST__
+  COOKIE_SECURE: "true"

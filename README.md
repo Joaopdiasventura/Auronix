@@ -8,6 +8,8 @@ Python is an offline training job. Java loads the active model and calculates li
 
 Install Docker Engine or Docker Desktop with the Compose v2 plugin (2.20 or newer), Git, and Bash. `make` is optional; each Makefile target has an equivalent script or Compose command. The stack builds its own Java, Node, and Python containers, so those runtimes are not required just to run the application.
 
+For `make validate`, also install JDK 25, Terraform 1.17.3, kubectl 1.36.8, Python 3.13, and `curl`, plus Trivy 0.77.0 or Docker for its scanner fallback. `make validate-kind` also requires Kind 0.33.0. The AWS preflight additionally requires AWS CLI, configured AWS access from the private network, local backend/tfvars files, and the explicit expected account ID.
+
 Copy the sample configuration and use local-only credentials:
 
 ```sh
@@ -67,7 +69,7 @@ The full bootstrap calls the existing `auronix-fraud` CLI for publication and ex
 
 ## Configuration and service health
 
-Local settings live in the root `.env`. The Compose network uses `db`, `queue`, and `cache` as container hostnames. Java receives the internal JDBC, AMQP, and Redis endpoints; the model job receives PostgreSQL host, database, and publisher credentials; the client build points its browser API URL at the configured local server port. `AURONIX_DATABASE_URL` and `AURONIX_CLIENT_API_URL` are optional overrides; their defaults derive from the database name and server port. Production variables and Kubernetes manifests remain separate.
+Local settings live in the root `.env`. The Compose network uses `db`, `queue`, and `cache` as container hostnames. Java receives the internal JDBC, AMQP, and Redis endpoints; the model job receives PostgreSQL host, database, and publisher credentials. The client image always uses the relative `/api` path and Nginx proxies to the configured internal server service, so the image can move between environments without rebuilding.
 
 Check service health and logs:
 
@@ -91,15 +93,44 @@ The database and broker state use named volumes. PostgreSQL is published on the 
 | `make fraud-model`         | Run generation through active model verification                          |
 | `make check-local`         | Validate Compose and scripts, run offline bootstrap, and run Python tests |
 | `make clean-local-volumes` | **Destructively remove** database and broker volumes                      |
+| `make validate-k8s`        | Render and validate all local, staging, and production Kubernetes overlays |
+| `make validate-terraform`  | Validate both Terraform stacks and scan their configuration                |
+| `make validate`            | Run Java, Testcontainers, image build, Kubernetes, and Terraform checks     |
+| `make validate-kind`       | Run the full in-cluster integration check using a local Kind cluster       |
+| `make aws-preflight`       | Save AWS and Kubernetes plans and run read-only EKS checks                  |
 
 Equivalent commands include `docker compose up -d --build --wait`, `docker compose down`, and `docker compose logs -f`. The destructive volume command is separate from normal shutdown.
 
 ## Troubleshooting
 
-- **Port already in use:** change `AURONIX_DB_HOST_PORT`, `AURONIX_RABBITMQ_AMQP_PORT`, `AURONIX_RABBITMQ_MANAGEMENT_PORT`, `AURONIX_SERVER_PORT`, or `AURONIX_CLIENT_PORT` in `.env`. The client API URL is compiled into the client, so rebuild with `make up` after changing the server port or `AURONIX_CLIENT_API_URL`.
+- **Port already in use:** change `AURONIX_DB_HOST_PORT`, `AURONIX_RABBITMQ_AMQP_PORT`, `AURONIX_RABBITMQ_MANAGEMENT_PORT`, `AURONIX_SERVER_PORT`, or `AURONIX_CLIENT_PORT` in `.env`. The client proxies `/api` to the internal server service at runtime.
 - **Database credentials changed after the first boot:** PostgreSQL init scripts only run on a new data volume. Update the roles in PostgreSQL or intentionally run `make clean-local-volumes` before restarting; that command deletes local data.
 - **Migration or server health failed:** inspect `docker compose logs db server` and `docker compose ps`. Flyway migrations run in the server during startup. The V1-only migration set is for fresh databases; do not try to resolve a Flyway history validation error by deleting or rewriting existing history.
 - **Model publication failed:** confirm the server is healthy, the `fraud_model_versions` table exists, and the publisher role grants were applied. A same-version checksum mismatch is a hard failure and must be investigated; the bootstrap does not overwrite the registry candidate.
 - **No model is active:** rerun `make fraud-model` and check server/database logs. Java keeps transfer requests out of settlement when no valid model is loaded.
 
 For the standalone Python module, see [`models/README.md`](models/README.md). The server architecture and transfer lifecycle are documented in [`server/docs/en/application/README.md`](server/docs/en/application/README.md).
+
+## AWS and Kubernetes infrastructure
+
+Terraform is split into independent state roots under `server/infra/terraform/aws` and `server/infra/terraform/kubernetes`. The AWS stack provisions VPC public/private subnets, EKS managed nodes, ECR repositories, OIDC workload roles, the EBS CSI add-on, and IAM for the AWS Load Balancer Controller and External Secrets. The Kubernetes stack installs those add-ons and applies the Kustomize overlays for the client, Spring server, PostgreSQL, RabbitMQ, and Redis. Local, staging, and production overlays are kept under `server/k8s`; the Python fraud-model project remains an external one-shot CLI workflow.
+
+Staging and production use independent S3 backend keys for each Terraform stack. Copy the matching `backend.ENV.hcl.example` and `environments/ENV.tfvars.example` files into ignored local files, configure the encrypted/versioned state bucket, and set non-secret values such as ECR image references, ingress host, ACM certificate ARN, and the Secrets Manager secret ARN. Put production database, RabbitMQ, and JWT values in AWS Secrets Manager before provisioning. Terraform stores only the secret ARN and IAM policy; External Secrets syncs the allowed properties to the namespace. Never place secret values in tfvars or Terraform-managed Kubernetes Secret values.
+
+The deployment order is AWS/EKS, kube access, then Kubernetes. Review the infrastructure plans first, then make deliberate manual applies from an administrator workstation or VPC-connected runner. For example, after copying and configuring the ignored files:
+
+```sh
+terraform -chdir=server/infra/terraform/aws init -backend-config=backend.production.hcl
+terraform -chdir=server/infra/terraform/aws plan -var-file=environments/production.tfvars -out=production.tfplan
+# Review production.tfplan, then apply it manually when authorized.
+aws eks update-kubeconfig --region us-east-1 --name auronix-production --alias auronix-production
+terraform -chdir=server/infra/terraform/kubernetes init -backend-config=backend.production.hcl
+terraform -chdir=server/infra/terraform/kubernetes plan -var-file=environments/production.tfvars -out=production-kubernetes.tfplan
+# Review production-kubernetes.tfplan, then apply it manually when authorized.
+```
+
+`make aws-preflight` is a read-only connected check. Set `AURONIX_EXPECTED_AWS_ACCOUNT` to the exact 12-digit account, then it validates AWS identity and region, saves plans for both stacks, checks EKS access, and runs server-side dry-run and diff for the rendered environment configuration. It refuses plans with deletes or replacements. It requires a private network path to the EKS API; the EKS API and PostgreSQL are not public endpoints. Terraform applies are manual and are never run by GitHub Actions or validation scripts.
+
+PostgreSQL and RabbitMQ each use a single StatefulSet replica with an encrypted gp3 EBS volume in AWS, `Retain` reclaim behavior, health probes, and resource bounds. This is persistent storage, not high availability. Redis is a single-replica ephemeral cache with persistence disabled; its contents are lost on replacement. A practical PostgreSQL recovery path is to run an authorized backup client inside the VPC, stream a custom-format `pg_dump` to a local protected file, upload it to a versioned S3 bucket with SSE-KMS, and regularly test restore into a new volume before switching service traffic. No automated backup scheduler or cross-AZ database failover is provisioned here.
+
+The offline validation order is `make validate-terraform`, `make validate-k8s`, then `make validate`; use `make validate-kind` for the disposable local integration cluster. The external Python CLI can reach the private database through an approved VPC runner, VPN, or SSM port-forward; do not expose the PostgreSQL Service or endpoint publicly. See [`server/docs/en/terraform/README.md`](server/docs/en/terraform/README.md) and [`server/docs/en/kubernetes/README.md`](server/docs/en/kubernetes/README.md) for details.

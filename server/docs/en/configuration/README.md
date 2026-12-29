@@ -51,7 +51,7 @@ These values are not production settings.
 
 ## Kubernetes
 
-`auronix-config` contains non-sensitive runtime settings. `auronix-secrets` contains database credentials, RabbitMQ credentials, and `JWT_SECRET`. Production Kustomize config uses placeholders for external PostgreSQL, RabbitMQ, and Redis endpoints and `JPA_DDL_AUTO=validate`. The single production V1 migration initializes fresh databases. Databases with a different or pre-existing Flyway history are not automatically supported and require a deliberate compatibility strategy; see the application documentation.
+`auronix-config` contains non-sensitive runtime settings. Local overlays use local-only placeholder Secrets. Staging and production omit those placeholders and use External Secrets to populate `auronix-secrets` and `auronix-db-bootstrap` from an AWS Secrets Manager JSON secret. Terraform stores the secret ARN and IAM policy only. Model publisher credentials stay in a separate Secrets Manager secret for the external CLI and are not copied into Kubernetes. PostgreSQL, RabbitMQ, and Redis use internal Services; production CORS allows only the configured HTTPS client host and the client Nginx proxies `/api` to the server Service. `JPA_DDL_AUTO=validate` remains enabled.
 
 ## Tests
 

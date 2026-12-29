@@ -1,94 +1,51 @@
-# Kubernetes
+# Kubernetes workloads
 
-## Layout
+`server/k8s/base` and `server/k8s/overlays` are the only workload manifest source. Terraform's Kubernetes root renders these overlays; the offline and Kind checks use the same Kustomize tree. There is no parallel flat YAML deployment path.
 
-```text
-k8s/
-|-- base/
-|-- overlays/
-|   |-- local/
-|   |-- staging/
-|   `-- production/
-`-- *.yaml
+## Components and network paths
+
+- `client`: Angular static files served by Nginx, ClusterIP Service, probes, and bounded resources. It compiles the relative `/api` prefix. Nginx proxies `/api/*` to `auronix-server:8080`, disables response buffering for SSE, and is the only backend exposed by Ingress.
+- `server`: Spring Boot Deployment, internal ClusterIP Service, startup/liveness/readiness probes, resource requests/limits, graceful termination, and HPA. Its `CLIENT_URLS` CORS origin is the environment's HTTPS ingress host.
+- `postgres`: single-replica StatefulSet, headless internal Service, init SQL for the application role, health probes, resource bounds, and a PVC. The external model publisher uses a separately provisioned least-privilege role.
+- `rabbitmq`: single-replica StatefulSet, headless internal Service, management and AMQP ports inside the cluster, health probes, resource bounds, and a PVC. The existing server exchange, queue, and binding contract is unchanged.
+- `redis`: single-replica Deployment and internal Service. It is explicitly ephemeral: AOF and snapshots are disabled and storage is `emptyDir`.
+
+The database, broker, and cache have no public Services or Ingress paths. PostgreSQL is not exposed for the Python training process; use a VPC runner, approved VPN, or SSM forwarding path for manual publication.
+
+## Environments
+
+- `local` has local-only placeholder credentials, local image names, one server/client replica, and static hostPath PVs for Kind. Compose uses its own named volumes and env file.
+- `staging` has in-cluster stateful dependencies, encrypted gp3 PVCs, External Secrets resources, HTTPS ALB Ingress, and a smaller HPA range.
+- `production` keeps the same in-cluster dependencies, encrypted gp3 PVCs, External Secrets resources, and HTTPS ALB Ingress. Terraform replaces the local image references with the supplied immutable ECR image references.
+
+Kind hostPath volumes do not provide the ownership handling used by the AWS EBS CSI driver. The local overlay therefore runs a short, capability-limited init container to set RabbitMQ's hostPath directory owner, then runs RabbitMQ as UID 999. Staging and production do not use this local permission workaround.
+
+Staging/production do not contain secret values. External Secrets reads the named runtime Secrets Manager JSON document using a service account with an IRSA role limited to that one secret. The model publisher credentials are not synchronized into Kubernetes. Configure a matching ACM certificate, DNS name, and role ARN in the ignored Terraform tfvars. External Secrets CRDs are installed by the pinned Helm release in the Kubernetes Terraform stack.
+
+## Availability and recovery
+
+PostgreSQL and RabbitMQ each have exactly one replica and one PVC. A `Retain` storage class protects the EBS volume from PVC deletion, but a node/AZ outage can make the service unavailable; this is not multi-AZ database or broker HA. Redis is disposable and loses cache contents when its pod is replaced. EBS volume snapshots and PostgreSQL backups are not automated by this stack.
+
+For a practical backup, use an authorized runner inside the VPC to run a custom-format `pg_dump` as the database administrator, encrypt and upload the output to a versioned SSE-KMS S3 backup bucket, and restrict read/write access to the backup role. Test `pg_restore` into a fresh PVC/database on a regular schedule before moving traffic. Keep restore logs and verify Flyway and Hibernate startup. The infrastructure README includes the recommended operational path; this repository does not claim a backup RPO/RTO until the operator sets and tests the schedule.
+
+## Local validation
+
+Render and validate all environments offline:
+
+```sh
+bash server/scripts/validate-k8s-offline.sh
 ```
 
-`k8s/base` defines the shared Kustomize resources: namespace, Secret shape, ConfigMap, PostgreSQL, RabbitMQ, Redis, metrics-server, server Deployment/Service, and HPA. The overlays patch that base for local, staging, and production. The flat `k8s/*.yaml` files remain because `infra/terraform/app` reads that set directly.
+Run the Kind integration suite:
 
-## Base Workload
-
-The server deployment has two replicas by default, `terminationGracePeriodSeconds: 45`, a `preStop` sleep of 10 seconds, requests of `250m` CPU and `512Mi`, limits of `750m` CPU and `1Gi`, and a `LoadBalancer` service mapping port `80` to container port `8080`.
-
-The image is pinned by digest in base and production placeholders:
-
-```text
-jpplay/auronix-server@sha256:0000000000000000000000000000000000000000000000000000000000000000
+```sh
+bash server/scripts/validate-k8s-kind.sh
+# Optional: retain a cluster created by the script.
+bash server/scripts/validate-k8s-kind.sh --keep-cluster
+# Explicitly delete a previously existing validation cluster at the end.
+bash server/scripts/validate-k8s-kind.sh --destroy-cluster
 ```
 
-This placeholder must be replaced by a real immutable digest before use.
+The script builds/loads both application images locally, checks Nginx-to-Spring routing and health, verifies PostgreSQL/RabbitMQ/Redis reachability, checks PVCs and PostgreSQL data across pod replacement, tests Spring graceful shutdown and rollout rollback, and confirms there is no fraud-model workload. It derives `kind-NAME`, checks the API endpoint resolves to loopback, and uses that context explicitly for every kubectl command. It never reads or switches to the current cloud context.
 
-## Probes
-
-The server uses separate probes:
-
-- `startupProbe`: `GET /actuator/health/liveness`, long failure threshold for slow startup.
-- `livenessProbe`: `GET /actuator/health/liveness`, restarts the container when the process is unhealthy.
-- `readinessProbe`: `GET /actuator/health/readiness`, removes the Pod from service endpoints when readiness dependencies are unavailable.
-
-The application config includes readiness indicators `readinessState,db,rabbit,redis`. Liveness is intentionally narrower than readiness.
-
-## Overlays
-
-### Local
-
-`k8s/overlays/local` is for local Kubernetes validation with Kind. It keeps PostgreSQL, RabbitMQ, and Redis in the cluster, sets the server image to `auronix-server:kind-v1`, keeps `imagePullPolicy: IfNotPresent`, changes the service to `ClusterIP`, sets server replicas to 1, lowers HPA minimum to 1, and enables local JPA update/SQL logging.
-
-### Staging
-
-`k8s/overlays/staging` currently only reduces the server deployment to 1 replica and sets HPA bounds to 1-3. It otherwise inherits the base topology, including in-cluster PostgreSQL, RabbitMQ, and Redis.
-
-### Production
-
-`k8s/overlays/production` removes PostgreSQL, RabbitMQ, and Redis workloads from the base and sets external endpoint placeholders:
-
-- `DATABASE_URL=jdbc:postgresql://REPLACE_WITH_RDS_ENDPOINT:5432/auronix`
-- `RABBITMQ_URL=amqp://REPLACE_WITH_RABBITMQ_ENDPOINT:5672/`
-- `REDIS_URL=redis://REPLACE_WITH_REDIS_ENDPOINT:6379`
-
-The overlay deletes each dependency resource with separate `$patch: delete` files for the StatefulSet/Deployment and Service:
-
-- `delete-postgres-statefulset.yaml`
-- `delete-postgres-service.yaml`
-- `delete-rabbitmq-deployment.yaml`
-- `delete-rabbitmq-service.yaml`
-- `delete-redis-deployment.yaml`
-- `delete-redis-service.yaml`
-
-That split is the current shape after the production Kustomize delete fix. Production keeps two server replicas and the digest-pinned image placeholder. RDS/Aurora, Amazon MQ, and ElastiCache are natural external endpoint candidates, but they are not currently provisioned in this repository.
-
-## Offline Validation
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-k8s-offline.ps1
-```
-
-The script renders `local`, `staging`, and `production` with `kubectl kustomize` into `target/k8s/*.yaml`, then validates the rendered manifests with `kubeconform`. It uses local tools or a kubeconform Docker image. It does not require AWS credentials or an EKS cluster.
-
-## Kind Validation
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-k8s-kind.ps1
-```
-
-The Kind script requires Docker, `kubectl`, and `kind`. It builds two local images, creates or reuses a Kind cluster, loads both images, applies `k8s/overlays/local`, waits for PostgreSQL/RabbitMQ/Redis/server rollouts, checks pods, verifies probes, validates dependency connectivity, and checks `/actuator/health`, `/actuator/health/liveness`, and `/actuator/health/readiness` through port-forward.
-
-It also exercises pod deletion/recreation, Spring graceful shutdown log observation, rolling update to the second image, rollout history, rollback/undo, readiness failure when PostgreSQL is scaled to zero, and scaling the server to three replicas. This tests real workload behavior in a disposable local Kubernetes cluster, not just YAML validity.
-
-## Connected AWS Validation
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\validate-aws.ps1
-```
-
-This script is the connected validation path. It first runs `aws sts get-caller-identity`; if credentials are unavailable or expired, it prints a skip message and exits with code 2 before EKS or Kubernetes actions. With valid credentials, it prints account, ARN, region, and cluster, runs Terraform `init`, shows the workspace, creates a plan file, describes the EKS cluster, updates kubeconfig, checks `kubectl cluster-info`, lists nodes and namespaces, runs server-side dry-run for `k8s/overlays/production`, and executes `kubectl diff`.
-
-Do not confuse this with offline validation: it requires AWS credentials and an existing target cluster.
+The AWS preflight in [Terraform docs](../terraform/README.md) uses a temporary kubeconfig alias and is a read-only server-side dry-run/diff after the AWS and Kubernetes plan steps.

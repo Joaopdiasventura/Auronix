@@ -1,0 +1,12 @@
+aws_region  = "us-east-1"
+environment = "staging"
+cluster_name = "auronix"
+cluster_version = "1.37"
+vpc_cidr = "10.40.0.0/16"
+az_count = 2
+single_nat_gateway = true
+node_instance_types = ["t3.small"]
+node_min_size       = 1
+node_desired_size   = 2
+node_max_size       = 3
+secrets_manager_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:auronix/staging/runtime-example"

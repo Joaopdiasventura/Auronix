@@ -9,12 +9,14 @@ RUN yarn install --frozen-lockfile
 
 COPY . .
 
-ARG API_URL=http://localhost:8080
+ARG API_URL=/api
 RUN yarn build --define "API_URL='${API_URL}'"
 
 FROM nginx:1.31.11-alpine
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+ENV NGINX_ENVSUBST_FILTER=API_UPSTREAM
+ENV API_UPSTREAM=server:8080
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist/auronix/browser/ /usr/share/nginx/html/
 
 EXPOSE 80

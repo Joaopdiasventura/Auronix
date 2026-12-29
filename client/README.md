@@ -292,7 +292,7 @@ sequenceDiagram
 | Cookie-backed auth with server decoding     | Avoids token storage in the browser and keeps session authority on the backend | Requires coordinated server cookie, CORS, and deployment configuration                           |
 | SSE for notifications                       | Efficient one-way real-time updates for transfer status                        | Less flexible than duplex channels and currently lacks explicit client-side reconnect strategy   |
 | Cursor pagination for transfers             | Stable pagination under concurrent writes and large histories                  | More complex than offset pagination for debugging and manual API inspection                      |
-| Compile-time `API_URL` define               | Simple, explicit environment coupling during builds                            | Less deployment-flexible than runtime configuration injection                                    |
+| Relative compile-time `API_URL` path        | The same client image can move between environments                            | Nginx must have the correct runtime `API_UPSTREAM` service name                                  |
 | `BarcodeDetector` plus `jsqr` fallback      | Best-effort camera support across browsers                                     | Adds CommonJS optimization warnings and some runtime decoding overhead                           |
 
 <details>
@@ -301,7 +301,7 @@ sequenceDiagram
 - **NgRx or a larger client store**: justified for broader cross-page workflows, optimistic updates, or offline queues, but currently heavier than the application’s state surface.
 - **Offset pagination**: simpler to reason about, but weaker under active ledgers where new transfers can shift the window between requests.
 - **WebSockets**: better for bidirectional workflows, but unnecessary for the current one-way notification stream.
-- **Runtime environment files**: more deployment-friendly, but not present in the current build system, which uses Angular CLI `define` constants instead.
+- **Runtime environment files**: not needed for the API origin because the browser uses `/api` and Nginx selects the backend upstream at container startup.
 - **Pure browser-native QR scanning**: not portable enough because `BarcodeDetector` availability still varies by browser.
 
 </details>
@@ -346,7 +346,7 @@ Production deployment should treat the client as an untrusted edge participant a
 
 **Security notes**
 
-- Because the client uses a compile-time `API_URL`, deployment topology matters. Same-origin or carefully configured cross-origin cookie behavior is required.
+- The client calls the same-origin `/api` path. Nginx proxies it to the server and forwards SSE without buffering, keeping cookie and CORS behavior on one browser origin.
 - CSRF protection, cookie flags, CORS rules, rate limiting, and fraud controls are backend concerns and are not implemented in this repository.
 - The client prevents obvious self-payment scenarios, but final transactional enforcement must remain server-side.
 
@@ -381,7 +381,7 @@ The frontend build itself is stateless and scales horizontally as static assets.
 ### Local setup
 
 1. Install dependencies.
-2. Ensure a compatible backend is running at the configured API origin.
+2. Ensure a compatible backend is running behind the Nginx `/api` proxy.
 3. Start the Angular development server.
 4. Authenticate through `/user/login` or create a new account through `/user/create`.
 
@@ -392,18 +392,16 @@ yarn start
 
 ### Environment and configuration
 
-There is no checked-in `.env` workflow in this repository. The API origin is injected at build time through Angular CLI `define` constants in [`angular.json`](./angular.json).
+The Angular bundle uses the relative `/api` path from [`angular.json`](./angular.json). The Docker image's Nginx template resolves `API_UPSTREAM` at container startup, so the image can be promoted without an environment-specific rebuild.
 
 | Configuration | Source                 | Current value           | Scope                                                                                        |
 | ------------- | ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
-| `API_URL`     | Angular build `define` | `http://localhost:3000` | Used by `UserService`, `TransferService`, `PaymentRequestService`, and `NotificationService` |
+| `API_URL`     | Angular build `define` | `/api` | Used by `UserService`, `TransferService`, `PaymentRequestService`, and `NotificationService` |
 
-If a different backend origin is required, update the `define.API_URL` entries in both the `development` and `production` build configurations:
+If the internal backend service name changes, update the runtime `API_UPSTREAM` environment value supplied to the Nginx container. Keep the browser path `/api`:
 
 ```json
-"define": {
-  "API_URL": "'https://api.example.com'"
-}
+API_UPSTREAM=auronix-server:8080
 ```
 
 ## Running the Project

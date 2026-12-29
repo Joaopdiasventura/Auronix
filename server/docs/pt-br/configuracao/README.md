@@ -51,7 +51,7 @@ Esses valores não são configuração de produção.
 
 ## Kubernetes
 
-`auronix-config` contém configurações não sensíveis. `auronix-secrets` contém credenciais de banco, credenciais RabbitMQ e `JWT_SECRET`. A configuração Kustomize de produção usa placeholders para endpoints externos de PostgreSQL, RabbitMQ e Redis e `JPA_DDL_AUTO=validate`. A única migração de produção V1 inicializa bancos novos. Bancos com histórico Flyway diferente ou preexistente não têm suporte automático e exigem uma estratégia deliberada de compatibilidade; consulte a documentação da aplicação.
+`auronix-config` contém configurações não sensíveis. Overlays locais usam Secrets placeholder apenas para desenvolvimento. Staging e produção omitem esses placeholders e usam External Secrets para preencher `auronix-secrets` e `auronix-db-bootstrap` a partir de um JSON no AWS Secrets Manager. Terraform guarda somente o ARN e a policy IAM. PostgreSQL, RabbitMQ e Redis usam Services internos; CORS de produção permite apenas o host HTTPS do cliente, e Nginx encaminha `/api` ao Service server. `JPA_DDL_AUTO=validate` permanece ativo.
 
 ## Testes
 

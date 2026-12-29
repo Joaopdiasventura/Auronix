@@ -4,6 +4,4 @@ metadata:
   name: auronix-config
   namespace: auronix
 data:
-  JPA_DDL_AUTO: "validate"
-  JPA_SHOW_SQL: "true"
-  JPA_FORMAT_SQL: "true"
+  CLIENT_URLS: http://localhost:18420

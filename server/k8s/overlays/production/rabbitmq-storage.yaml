@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  namespace: auronix
+spec:
+  volumeClaimTemplates:
+    - metadata:
+        name: rabbitmq-data
+      spec:
+        storageClassName: auronix-gp3-retain
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi

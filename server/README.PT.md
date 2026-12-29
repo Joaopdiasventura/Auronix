@@ -11,7 +11,7 @@ Auronix Server é um backend Java 26 / Spring Boot 4.0.6 para usuários, contas,
 - Consumers RabbitMQ idempotentes usando `eventId` e constraint única em `processed_events`.
 - Lock pessimista determinístico de contas durante a liquidação de transferências.
 - Check constraints de banco para invariantes financeiras.
-- Docker Compose para desenvolvimento local, Kind/Kustomize para validação Kubernetes, Terraform para AWS EKS e aplicação de manifests, e Testcontainers para cobertura PostgreSQL real.
+- Docker Compose para desenvolvimento local, Kind/Kustomize para validação Kubernetes, roots Terraform separadas para AWS e Kubernetes, e Testcontainers para integração PostgreSQL.
 
 ## Resumo da Arquitetura
 
@@ -40,9 +40,9 @@ Na liquidação, o consumer resolve as contas de origem e destino, bloqueia amba
 
 O [`compose.yaml`](../compose.yaml) na raiz do repositório é a topologia local de desenvolvimento. Ele inicia client, server, PostgreSQL, RabbitMQ para filas e Redis Pub/Sub para notificações, com health checks e persistência em volumes nomeados. `server/compose.yaml` permanece como include de compatibilidade. O primeiro setup e o bootstrap antifraude de execução única estão no [README da raiz](../README.md).
 
-Kubernetes usa `k8s/base` mais overlays `local`, `staging` e `production`. Local serve para validação em Kind e inclui PostgreSQL, RabbitMQ e Redis dentro do cluster. Produção remove esses workloads de dependências e espera endpoints externos de PostgreSQL, RabbitMQ e Redis; o Terraform atual não provisiona RDS/Aurora, Amazon MQ ou ElastiCache.
+Kubernetes usa `k8s/base` e overlays `local`, `staging` e `production` como única fonte dos manifests. Todos incluem client, server, PostgreSQL, RabbitMQ e Redis. PostgreSQL e RabbitMQ têm uma réplica persistente na AWS; Redis é cache efêmero. O client de produção usa `/api` relativo e Nginx encaminha ao Service interno do servidor. AWS Secrets Manager alimenta External Secrets; valores de produção não são commitados nem armazenados no state Terraform.
 
-Terraform é dividido entre `infra/terraform/cluster`, que provisiona VPC/EKS/node groups na AWS, e `infra/terraform/app`, que aplica os manifests planos de `k8s/*.yaml` pelo provider Kubernetes. O CI valida aplicação, teste PostgreSQL com Testcontainers, build Docker, manifests Kubernetes, Terraform e publica imagem Docker por SHA. No `main`, o workflow atual faz deploy do digest em um runner Docker self-hosted, não em EKS.
+Terraform é dividido em `infra/terraform/aws` (VPC, EKS, ECR, OIDC, EBS CSI e IAM dos controllers) e `infra/terraform/kubernetes` (charts add-on e workloads Kustomize). Aplique manualmente a root AWS primeiro, configure kube privado e então planeje/aplique a root Kubernetes. GitHub Actions só valida: não publica imagens nem faz deploy. O treinamento e publicação em `models/` continuam fora do Kubernetes.
 
 ## Documentação
 

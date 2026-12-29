@@ -1,0 +1,4 @@
+# The EKS node group permits only TCP 443 to public destinations for required
+# container registry and AWS API access through NAT. Other node egress is VPC
+# scoped; AVD-AWS-0104 does not account for the port restriction.
+AVD-AWS-0104

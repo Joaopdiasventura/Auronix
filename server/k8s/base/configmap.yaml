@@ -7,14 +7,18 @@ metadata:
     app.kubernetes.io/name: auronix
 data:
   PORT: "8080"
-  SERVER_SHUTDOWN: "graceful"
-  SHUTDOWN_TIMEOUT: "30s"
-  DATABASE_URL: "jdbc:postgresql://postgres:5432/auronix"
-  RABBITMQ_URL: "amqp://rabbitmq:5672/"
-  REDIS_URL: "redis://redis:6379"
-  JPA_DDL_AUTO: "validate"
+  SERVER_SHUTDOWN: graceful
+  SHUTDOWN_TIMEOUT: 30s
+  DATABASE_URL: jdbc:postgresql://postgres:5432/auronix
+  RABBITMQ_URL: amqp://rabbitmq:5672/
+  REDIS_URL: redis://redis:6379
+  CLIENT_API_UPSTREAM: auronix-server:8080
+  CLIENT_URLS: http://localhost:18080
+  COOKIE_SECURE: "false"
+  COOKIE_SAME_SITE: Strict
+  JPA_DDL_AUTO: validate
   JPA_SHOW_SQL: "false"
   JPA_FORMAT_SQL: "false"
   MANAGEMENT_HEALTH_PROBES_ENABLED: "true"
-  MANAGEMENT_HEALTH_LIVENESS_INCLUDE: "livenessState"
-  MANAGEMENT_HEALTH_READINESS_INCLUDE: "readinessState,db,rabbit,redis"
+  MANAGEMENT_HEALTH_LIVENESS_INCLUDE: livenessState
+  MANAGEMENT_HEALTH_READINESS_INCLUDE: readinessState,db,rabbit,redis

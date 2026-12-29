@@ -5,9 +5,3 @@ metadata:
   namespace: auronix
 spec:
   replicas: 2
-  template:
-    spec:
-      containers:
-        - name: server
-          image: jpplay/auronix-server@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          imagePullPolicy: IfNotPresent

@@ -1,0 +1,12 @@
+aws_region  = "us-east-1"
+environment = "production"
+cluster_name = "auronix"
+cluster_version = "1.37"
+vpc_cidr = "10.48.0.0/16"
+az_count = 3
+single_nat_gateway = false
+node_instance_types = ["t3.medium"]
+node_min_size       = 2
+node_desired_size   = 3
+node_max_size       = 6
+secrets_manager_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:auronix/production/runtime-example"

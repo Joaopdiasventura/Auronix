@@ -9,4 +9,12 @@ resources:
   - redis.yaml
   - metrics-server.yaml
   - server.yaml
+  - client.yaml
   - hpa.yaml
+configMapGenerator:
+  - name: postgres-init
+    namespace: auronix
+    files:
+      - 10-auronix-roles.sh=postgres-init.sh
+    options:
+      disableNameSuffixHash: true
