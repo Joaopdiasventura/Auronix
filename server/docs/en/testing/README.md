@@ -22,7 +22,7 @@ H2 is useful for fast Spring tests, but it is not the only persistence layer tes
 
 ## PostgreSQL with Testcontainers
 
-`FinancePostgresIntegrationTest` uses `@Testcontainers(disabledWithoutDocker = true)` and a `postgres:17-alpine` container. It overrides datasource properties through `@DynamicPropertySource`; the empty container uses the complete V1 Flyway track and Hibernate validates that schema. `FraudMigrationLegacySchemaTest` covers baseline, V2 backfill, and V3 reconciliation for an existing legacy schema. `FlywaySchemaTrackConfigurationTest` checks the empty, V2-recorded, and legacy-without-history track selection.
+`FinancePostgresIntegrationTest` uses `@Testcontainers(disabledWithoutDocker = true)` and a `postgres:17-alpine` container. It overrides datasource properties through `@DynamicPropertySource`; the empty container uses the standard production `classpath:db/migration` location, applies only V1, and Hibernate validates that schema. H2 tests use a separate `src/test/resources/db/test-migration` fixture, which is not part of production Flyway locations.
 
 The current test verifies PostgreSQL-specific behavior:
 

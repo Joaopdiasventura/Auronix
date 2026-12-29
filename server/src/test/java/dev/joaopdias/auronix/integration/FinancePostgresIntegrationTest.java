@@ -99,6 +99,7 @@ class FinancePostgresIntegrationTest {
         registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.PostgreSQLDialect");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration");
     }
 
     @BeforeEach
@@ -112,11 +113,11 @@ class FinancePostgresIntegrationTest {
     }
 
     @Test
-    void freshPostgresDatabaseUsesCompleteInitialMigration() {
+    void freshPostgresDatabaseUsesSingleCompleteInitialMigration() {
         assertThat(jdbcTemplate.queryForList(
             "SELECT version FROM flyway_schema_history WHERE type = 'SQL' ORDER BY installed_rank",
             String.class
-        )).containsExactly("1", "3");
+        )).containsExactly("1");
         assertThat(jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.fraud_active_model') IS NOT NULL",
             Boolean.class

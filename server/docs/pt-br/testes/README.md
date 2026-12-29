@@ -22,7 +22,7 @@ H2 é útil para testes Spring rápidos, mas não é a única camada de persist�
 
 ## PostgreSQL com Testcontainers
 
-`FinancePostgresIntegrationTest` usa `@Testcontainers(disabledWithoutDocker = true)` e um container `postgres:17-alpine`. Ele sobrescreve propriedades de datasource com `@DynamicPropertySource`; o container vazio usa a trilha Flyway V1 completa e Hibernate valida o schema. `FraudMigrationLegacySchemaTest` cobre baseline, backfill V2 e reconciliação V3 para um schema legado existente. `FlywaySchemaTrackConfigurationTest` verifica a seleção das trilhas vazia, com V2 registrado e legada sem histórico.
+`FinancePostgresIntegrationTest` usa `@Testcontainers(disabledWithoutDocker = true)` e um container `postgres:17-alpine`. Ele sobrescreve propriedades de datasource com `@DynamicPropertySource`; o container vazio usa a localização padrão de produção `classpath:db/migration`, aplica somente V1 e Hibernate valida o schema. Testes H2 usam um fixture separado em `src/test/resources/db/test-migration`, fora das localizações Flyway de produção.
 
 O teste atual verifica comportamento específico de PostgreSQL:
 

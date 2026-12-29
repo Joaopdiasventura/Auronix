@@ -51,7 +51,7 @@ These values are not production settings.
 
 ## Kubernetes
 
-`auronix-config` contains non-sensitive runtime settings. `auronix-secrets` contains database credentials, RabbitMQ credentials, and `JWT_SECRET`. Production Kustomize config uses placeholders for external PostgreSQL, RabbitMQ, and Redis endpoints and `JPA_DDL_AUTO=validate`. Empty PostgreSQL schemas use the complete fresh V1 track; databases with V2 history or legacy tables use the forward-only V2/V3 track. See the application documentation before changing an existing database's migration history.
+`auronix-config` contains non-sensitive runtime settings. `auronix-secrets` contains database credentials, RabbitMQ credentials, and `JWT_SECRET`. Production Kustomize config uses placeholders for external PostgreSQL, RabbitMQ, and Redis endpoints and `JPA_DDL_AUTO=validate`. The single production V1 migration initializes fresh databases. Databases with V2/V3 history must not use this V1-only migration set without a deliberate migration-history and data strategy; see the application documentation.
 
 ## Tests
 

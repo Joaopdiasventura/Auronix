@@ -22,7 +22,17 @@ Start the complete application:
 make up
 ```
 
-This builds and starts PostgreSQL, RabbitMQ, Redis, the Spring Boot server, and the Angular client served by Nginx. On first startup, Flyway creates the full schema and Hibernate validates it. Existing databases with V2 migration history use the forward-only V2/V3 path; databases created by the earlier Hibernate-managed setup are baselined at version 1 before V2 and V3 run. Applied migrations are immutable: add a new forward migration for later changes. RabbitMQ and Redis keep their existing exchange, queue, and notification pub/sub behavior. The fraud-model container has a tools profile and is excluded from ordinary startup.
+This builds and starts PostgreSQL, RabbitMQ, Redis, the Spring Boot server, and the Angular client served by Nginx. On first startup, Flyway applies the one production migration, `V1__initial_schema.sql`, and Hibernate validates the schema. This V1-only history is intended for fresh databases. Existing databases with V2/V3 Flyway history must not be pointed at this migration set; they need a deliberate migration-history and data strategy first. Never rewrite or delete applied migration history in a persistent or deployed database. RabbitMQ and Redis keep their existing exchange, queue, and notification pub/sub behavior. The fraud-model container has a tools profile and is excluded from ordinary startup.
+
+The local PostgreSQL volume is named `auronix-local-postgres`. If it contains only disposable local development data, the explicit reset procedure below removes that database volume so the next startup can initialize it from V1. Do not run it for data you need to keep:
+
+```sh
+docker compose down
+docker volume rm auronix-local-postgres
+docker compose up -d --build --wait
+```
+
+This reset command was not run as part of this change. Persistent and deployed databases must stay on their existing migration history until a separately planned compatibility strategy is in place.
 
 Open the client at [http://localhost:4200](http://localhost:4200). The server is at [http://localhost:8080](http://localhost:8080), with readiness at [http://localhost:8080/actuator/health/readiness](http://localhost:8080/actuator/health/readiness). The RabbitMQ management UI is at [http://localhost:15672](http://localhost:15672); use the local values from `.env`.
 
@@ -88,7 +98,7 @@ Equivalent commands include `docker compose up -d --build --wait`, `docker compo
 
 - **Port already in use:** change `AURONIX_DB_HOST_PORT`, `AURONIX_RABBITMQ_AMQP_PORT`, `AURONIX_RABBITMQ_MANAGEMENT_PORT`, `AURONIX_SERVER_PORT`, or `AURONIX_CLIENT_PORT` in `.env`. The client API URL is compiled into the client, so rebuild with `make up` after changing the server port or `AURONIX_CLIENT_API_URL`.
 - **Database credentials changed after the first boot:** PostgreSQL init scripts only run on a new data volume. Update the roles in PostgreSQL or intentionally run `make clean-local-volumes` before restarting; that command deletes local data.
-- **Migration or server health failed:** inspect `docker compose logs db server` and `docker compose ps`. Flyway migrations run in the server during startup.
+- **Migration or server health failed:** inspect `docker compose logs db server` and `docker compose ps`. Flyway migrations run in the server during startup. V1-only history is for fresh databases; do not try to resolve a V2/V3 history validation error by deleting or rewriting its history.
 - **Model publication failed:** confirm the server is healthy, the `fraud_model_versions` table exists, and the publisher role grants were applied. A same-version checksum mismatch is a hard failure and must be investigated; the bootstrap does not overwrite the registry candidate.
 - **No model is active:** rerun `make fraud-model` and check server/database logs. Java keeps transfer requests out of settlement when no valid model is loaded.
 

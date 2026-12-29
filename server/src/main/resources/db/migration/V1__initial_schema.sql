@@ -175,3 +175,17 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION promote_fraud_model(VARCHAR, VARCHAR, TEXT) FROM PUBLIC;
+
+-- Seed historical attempt state from completed transfers already present in
+-- the financial ledger. This is a no-op on a fresh database and does not
+-- require any legacy table because the full ledger schema is created above.
+INSERT INTO fraud_transfer_requests (
+    id, payer_user_id, payer_account_id, payee_account_id, amount, status, created_at, updated_at, reason_codes
+)
+SELECT ledger_tx.id, payer.fk_user_id, ledger_tx.fk_payer_account_id,
+       ledger_tx.fk_payee_account_id, ledger_tx.amount, 'COMPLETED',
+       ledger_tx.created_at, ledger_tx.created_at, '["LEGACY_SETTLED_TRANSFER"]'
+  FROM ledger_transactions ledger_tx
+  JOIN accounts payer ON payer.id = ledger_tx.fk_payer_account_id
+ WHERE ledger_tx.type = 'TRANSFER' AND ledger_tx.status = 'COMPLETED'
+ON CONFLICT (id) DO NOTHING;

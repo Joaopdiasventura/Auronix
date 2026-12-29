@@ -1,4 +1,4 @@
--- Run through psql as the database owner after V2__fraud_detection.sql.
+-- Run through psql as the database owner after the V1 initial schema migration.
 -- Role identifiers are supplied by the local environment, not embedded here.
 GRANT SELECT ON fraud_active_model TO :"app_user";
 -- The local Flyway/JPA role owns the schema and is also the Java runtime role.

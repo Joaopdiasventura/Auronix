@@ -51,7 +51,7 @@ Esses valores não são configuração de produção.
 
 ## Kubernetes
 
-`auronix-config` contém configurações não sensíveis. `auronix-secrets` contém credenciais de banco, credenciais RabbitMQ e `JWT_SECRET`. A configuração Kustomize de produção usa placeholders para endpoints externos de PostgreSQL, RabbitMQ e Redis e `JPA_DDL_AUTO=validate`. Schemas PostgreSQL vazios usam a trilha inicial completa V1; bancos com histórico V2 ou tabelas legadas usam a trilha progressiva V2/V3. Consulte a documentação da aplicação antes de alterar o histórico de migração de um banco existente.
+`auronix-config` contém configurações não sensíveis. `auronix-secrets` contém credenciais de banco, credenciais RabbitMQ e `JWT_SECRET`. A configuração Kustomize de produção usa placeholders para endpoints externos de PostgreSQL, RabbitMQ e Redis e `JPA_DDL_AUTO=validate`. A única migração de produção V1 inicializa bancos novos. Bancos com histórico V2/V3 não devem usar este conjunto somente com V1 sem uma estratégia deliberada para histórico e dados; consulte a documentação da aplicação.
 
 ## Testes
 
