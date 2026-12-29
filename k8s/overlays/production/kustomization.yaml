@@ -11,4 +11,3 @@ patches:
   - path: postgres-storage.yaml
   - path: rabbitmq-storage.yaml
   - path: hpa-production.yaml
-  - path: remove-local-secrets.yaml

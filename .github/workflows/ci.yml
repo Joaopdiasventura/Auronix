@@ -81,9 +81,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-kubectl@v4
+        with:
+          version: 'v1.36.8'
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: '1.17.3'
+      - name: Report Kubernetes tooling versions
+        run: kubectl version --client=true --output=yaml
       - name: Validate rendered Kubernetes environments
         run: bash ./server/scripts/validate-k8s-offline.sh
       - name: Validate Terraform stacks and scan configuration
