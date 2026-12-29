@@ -16,13 +16,13 @@ Testes de controller usam `@WebMvcTest`, `@AutoConfigureMockMvc(addFilters = fal
 
 ## Camada H2
 
-`src/test/resources/application.properties` configura H2 em memória com modo de compatibilidade PostgreSQL e Hibernate `create-drop`. Também desabilita listeners RabbitMQ e health checks Rabbit/Redis, aponta RabbitMQ/Redis para endpoints inválidos, desabilita o publisher da outbox e desabilita a subscription Redis.
+`src/test/resources/application.properties` configura H2 em memória com modo de compatibilidade PostgreSQL, schema de teste criado pelo Flyway e Hibernate `validate`. Hibernate não cria nem remove tabelas de teste. Também desabilita listeners RabbitMQ e health checks Rabbit/Redis, aponta RabbitMQ/Redis para endpoints inválidos, desabilita o publisher da outbox e desabilita a subscription Redis.
 
 H2 é útil para testes Spring rápidos, mas não é a única camada de persistência testada. Ele não prova completamente locking, SQL nativo com conflict handling ou check constraints específicas de PostgreSQL.
 
 ## PostgreSQL com Testcontainers
 
-`FinancePostgresIntegrationTest` usa `@Testcontainers(disabledWithoutDocker = true)` e um container `postgres:17-alpine`. Ele sobrescreve propriedades de datasource com `@DynamicPropertySource` e roda Hibernate `create-drop` contra PostgreSQL real.
+`FinancePostgresIntegrationTest` usa `@Testcontainers(disabledWithoutDocker = true)` e um container `postgres:17-alpine`. Ele sobrescreve propriedades de datasource com `@DynamicPropertySource`; o container vazio usa a trilha Flyway V1 completa e Hibernate valida o schema. `FraudMigrationLegacySchemaTest` cobre baseline, backfill V2 e reconciliação V3 para um schema legado existente. `FlywaySchemaTrackConfigurationTest` verifica a seleção das trilhas vazia, com V2 registrado e legada sem histórico.
 
 O teste atual verifica comportamento específico de PostgreSQL:
 

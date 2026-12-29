@@ -22,7 +22,7 @@ Start the complete application:
 make up
 ```
 
-This builds and starts PostgreSQL, RabbitMQ, Redis, the Spring Boot server, and the Angular client served by Nginx. On first startup, the server runs the Flyway migration. RabbitMQ and Redis keep their existing exchange, queue, and notification pub/sub behavior. The fraud-model container has a tools profile and is excluded from ordinary startup.
+This builds and starts PostgreSQL, RabbitMQ, Redis, the Spring Boot server, and the Angular client served by Nginx. On first startup, Flyway creates the full schema and Hibernate validates it. Existing databases with V2 migration history use the forward-only V2/V3 path; databases created by the earlier Hibernate-managed setup are baselined at version 1 before V2 and V3 run. Applied migrations are immutable: add a new forward migration for later changes. RabbitMQ and Redis keep their existing exchange, queue, and notification pub/sub behavior. The fraud-model container has a tools profile and is excluded from ordinary startup.
 
 Open the client at [http://localhost:4200](http://localhost:4200). The server is at [http://localhost:8080](http://localhost:8080), with readiness at [http://localhost:8080/actuator/health/readiness](http://localhost:8080/actuator/health/readiness). The RabbitMQ management UI is at [http://localhost:15672](http://localhost:15672); use the local values from `.env`.
 

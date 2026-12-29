@@ -12,7 +12,7 @@ Runtime configuration is read from environment variables with defaults in `src/m
 | `DATABASE_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/auronix` |
 | `DATABASE_USERNAME` | PostgreSQL user | `postgres` |
 | `DATABASE_PASSWORD` | PostgreSQL password | `postgres` |
-| `JPA_DDL_AUTO` | Hibernate schema strategy | `update` |
+| `JPA_DDL_AUTO` | Hibernate schema strategy | `validate` |
 | `JPA_SHOW_SQL` | SQL logging | `true` |
 | `JPA_FORMAT_SQL` | SQL formatting | `true` |
 | `SQL_INIT_MODE` | SQL initialization | `never` |
@@ -45,13 +45,13 @@ Compose provides local development values:
 - `RABBITMQ_URL=amqp://message-br:5672/`
 - `REDIS_URL=redis://cache:6379`
 - `MANAGEMENT_HEALTH_PROBES_ENABLED=true`
-- JPA schema update and SQL logging enabled for local iteration.
+- Hibernate schema validation after Flyway migrations.
 
 These values are not production settings.
 
 ## Kubernetes
 
-`auronix-config` contains non-sensitive runtime settings. `auronix-secrets` contains database credentials, RabbitMQ credentials, and `JWT_SECRET`. Production Kustomize config uses placeholders for external PostgreSQL, RabbitMQ, and Redis endpoints and `JPA_DDL_AUTO=validate`.
+`auronix-config` contains non-sensitive runtime settings. `auronix-secrets` contains database credentials, RabbitMQ credentials, and `JWT_SECRET`. Production Kustomize config uses placeholders for external PostgreSQL, RabbitMQ, and Redis endpoints and `JPA_DDL_AUTO=validate`. Empty PostgreSQL schemas use the complete fresh V1 track; databases with V2 history or legacy tables use the forward-only V2/V3 track. See the application documentation before changing an existing database's migration history.
 
 ## Tests
 

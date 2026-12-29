@@ -12,7 +12,7 @@ A configuração de runtime vem de variáveis de ambiente com defaults em `src/m
 | `DATABASE_URL` | URL JDBC do PostgreSQL | `jdbc:postgresql://localhost:5432/auronix` |
 | `DATABASE_USERNAME` | Usuario PostgreSQL | `postgres` |
 | `DATABASE_PASSWORD` | Senha PostgreSQL | `postgres` |
-| `JPA_DDL_AUTO` | Estrategia de schema Hibernate | `update` |
+| `JPA_DDL_AUTO` | Estratégia de schema Hibernate | `validate` |
 | `JPA_SHOW_SQL` | Log SQL | `true` |
 | `JPA_FORMAT_SQL` | Formatacao SQL | `true` |
 | `SQL_INIT_MODE` | Inicializacao SQL | `never` |
@@ -45,13 +45,13 @@ Compose fornece valores locais:
 - `RABBITMQ_URL=amqp://message-br:5672/`
 - `REDIS_URL=redis://cache:6379`
 - `MANAGEMENT_HEALTH_PROBES_ENABLED=true`
-- update de schema JPA e log SQL habilitados para iteração local.
+- validação Hibernate do schema após as migrações Flyway.
 
 Esses valores não são configuração de produção.
 
 ## Kubernetes
 
-`auronix-config` contém configurações não sensíveis. `auronix-secrets` contém credenciais de banco, credenciais RabbitMQ e `JWT_SECRET`. A configuração Kustomize de produção usa placeholders para endpoints externos de PostgreSQL, RabbitMQ e Redis e `JPA_DDL_AUTO=validate`.
+`auronix-config` contém configurações não sensíveis. `auronix-secrets` contém credenciais de banco, credenciais RabbitMQ e `JWT_SECRET`. A configuração Kustomize de produção usa placeholders para endpoints externos de PostgreSQL, RabbitMQ e Redis e `JPA_DDL_AUTO=validate`. Schemas PostgreSQL vazios usam a trilha inicial completa V1; bancos com histórico V2 ou tabelas legadas usam a trilha progressiva V2/V3. Consulte a documentação da aplicação antes de alterar o histórico de migração de um banco existente.
 
 ## Testes
 

@@ -54,7 +54,7 @@ public class FraudTransferRequest {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    @Column(name = "model_version")
+    @Column(name = "model_version", length = 160)
     private String modelVersion;
 
     @Column(name = "fraud_score")
@@ -63,7 +63,7 @@ public class FraudTransferRequest {
     @Column(name = "review_threshold")
     private Double reviewThreshold;
 
-    @Column(name = "reason_codes", nullable = false)
+    @Column(name = "reason_codes", nullable = false, columnDefinition = "text")
     private String reasonCodes = "[]";
 
     @PrePersist

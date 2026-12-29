@@ -97,7 +97,7 @@ class FinancePostgresIntegrationTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", POSTGRES::getDriverClassName);
         registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.PostgreSQLDialect");
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("spring.flyway.enabled", () -> "true");
     }
 
@@ -109,6 +109,22 @@ class FinancePostgresIntegrationTest {
         fraudTransferRequestRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();
+    }
+
+    @Test
+    void freshPostgresDatabaseUsesCompleteInitialMigration() {
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT version FROM flyway_schema_history WHERE type = 'SQL' ORDER BY installed_rank",
+            String.class
+        )).containsExactly("1", "3");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT to_regclass('public.fraud_active_model') IS NOT NULL",
+            Boolean.class
+        )).isTrue();
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.fraud_transfer_requests'::regclass AND contype = 'f'",
+            Integer.class
+        )).isEqualTo(3);
     }
 
     @Test

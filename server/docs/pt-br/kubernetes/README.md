@@ -40,7 +40,7 @@ A configuração da aplicação inclui indicadores de readiness `readinessState,
 
 ### Local
 
-`k8s/overlays/local` serve para validação Kubernetes local com Kind. Ele mantém PostgreSQL, RabbitMQ e Redis no cluster, define a imagem do server como `auronix-server:kind-v1`, mantém `imagePullPolicy: IfNotPresent`, muda o Service para `ClusterIP`, configura uma réplica do server, reduz o mínimo do HPA para 1 e habilita update de schema JPA e log SQL locais.
+`k8s/overlays/local` serve para validação Kubernetes local com Kind. Ele mantém PostgreSQL, RabbitMQ e Redis no cluster, define a imagem do server como `auronix-server:kind-v1`, mantém `imagePullPolicy: IfNotPresent`, muda o Service para `ClusterIP`, configura uma réplica do server, reduz o mínimo do HPA para 1 e valida o schema criado pelo Flyway.
 
 ### Staging
 

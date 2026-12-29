@@ -71,7 +71,7 @@ services:
       RABBITMQ_PASSWORD: ${AURONIX_RABBITMQ_PASSWORD:?Set AURONIX_RABBITMQ_PASSWORD in .env}
       REDIS_URL: ${AURONIX_REDIS_URL:-redis://cache:6379}
       CLIENT_URLS: http://localhost:${AURONIX_CLIENT_PORT:-4200}
-      JPA_DDL_AUTO: update
+      JPA_DDL_AUTO: validate
       JPA_SHOW_SQL: false
       JPA_FORMAT_SQL: false
       MANAGEMENT_HEALTH_PROBES_ENABLED: true
