@@ -27,16 +27,27 @@ Staging e produção usam chaves de estado S3 separadas para cada stack. O bucke
 Exemplo:
 
 ```sh
-terraform -chdir=server/infra/terraform/aws init -backend-config=backend.staging.hcl
-terraform -chdir=server/infra/terraform/aws plan -var-file=environments/staging.tfvars -out=staging.tfplan
-# Depois da revisão: terraform -chdir=server/infra/terraform/aws apply staging.tfplan
+terraform -chdir=infra/terraform/aws init -backend-config=backend.staging.hcl
+terraform -chdir=infra/terraform/aws plan -var-file=environments/staging.tfvars -out=staging.tfplan
+# Depois da revisão: terraform -chdir=infra/terraform/aws apply staging.tfplan
 aws eks update-kubeconfig --region us-east-1 --name auronix-staging --alias auronix-staging
-terraform -chdir=server/infra/terraform/kubernetes init -backend-config=backend.staging.hcl
-terraform -chdir=server/infra/terraform/kubernetes plan -var-file=environments/staging.tfvars -out=staging-kubernetes.tfplan
-# Depois da revisão: terraform -chdir=server/infra/terraform/kubernetes apply staging-kubernetes.tfplan
+terraform -chdir=infra/terraform/kubernetes init -backend-config=backend.staging.hcl
+terraform -chdir=infra/terraform/kubernetes plan -var-file=environments/staging.tfvars -out=staging-kubernetes.tfplan
+# Depois da revisão: terraform -chdir=infra/terraform/kubernetes apply staging-kubernetes.tfplan
 ```
 
 O preflight `make aws-preflight` é somente leitura: exige a conta AWS esperada em `AURONIX_EXPECTED_AWS_ACCOUNT`, valida a identidade e a região, salva planos das duas stacks, informa criações/alterações/substituições/exclusões e falha diante de mudanças destrutivas. Em seguida executa dry-run server-side e diff do overlay renderizado. Não executa apply/destroy. O endpoint EKS é privado.
+
+Execute a validação local antes do preflight AWS:
+
+```sh
+make validate-terraform
+make validate-k8s
+make validate-angular
+make validate
+make validate-kind
+AURONIX_EXPECTED_AWS_ACCOUNT=123456789012 AURONIX_AWS_REGION=us-east-1 AURONIX_ENVIRONMENT=staging make aws-preflight
+```
 
 PostgreSQL e RabbitMQ usam uma réplica e PVC EBS gp3 criptografado com retenção. Isso preserva volume após substituição de Pod, mas não é HA e não gera backups automáticos. Redis usa `emptyDir`, sem AOF ou snapshots. Para PostgreSQL, use runner autorizado na VPC para gerar dump customizado, envie para S3 versionado com SSE-KMS e teste restore em um volume novo. O repositório não instala agendador de backup nem failover multi-AZ.
 
@@ -45,6 +56,7 @@ Validação local:
 ```sh
 make validate-terraform
 make validate-k8s
+make validate-angular
 make validate
 make validate-kind
 ```

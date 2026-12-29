@@ -1,4 +1,4 @@
-.PHONY: up down logs fraud-model clean-local-volumes check-local validate validate-k8s validate-terraform validate-kind aws-preflight
+.PHONY: up down logs fraud-model clean-local-volumes check-local validate validate-angular validate-k8s validate-terraform validate-kind aws-preflight
 
 up:
 	docker compose up -d --build --wait
@@ -17,6 +17,9 @@ check-local:
 
 validate:
 	bash ./server/scripts/validate-all.sh --skip-compose
+
+validate-angular:
+	bash ./client/scripts/validate-api-configs.sh
 
 validate-k8s:
 	bash ./server/scripts/validate-k8s-offline.sh

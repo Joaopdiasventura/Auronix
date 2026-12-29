@@ -283,7 +283,7 @@ sequenceDiagram
 | Autenticação por cookie com decodificação no servidor | Evita armazenamento de token no navegador e mantém autoridade de sessão no backend | Exige configuração coordenada de cookies, CORS e deployment no servidor |
 | SSE para notificações | Atualizações em tempo real eficientes e unidirecionais | Menos flexível que canais full-duplex e atualmente sem estratégia explícita de reconnect no cliente |
 | Paginação por cursor para transferências | Paginação estável sob escritas concorrentes e históricos grandes | Mais complexa que offset pagination para debugging e inspeção manual de API |
-| Caminho `API_URL` relativo definido no build | A mesma imagem do cliente pode ser promovida entre ambientes | Nginx precisa do `API_UPSTREAM` correto no runtime |
+| Configurações nomeadas de API Angular | Desenvolvimento local, API de produção existente ou rota same-origin Kubernetes | Nginx precisa do `API_UPSTREAM` correto no runtime |
 | `BarcodeDetector` mais fallback com `jsqr` | Melhor esforço de suporte por câmera entre navegadores | Adiciona avisos de otimização CommonJS e algum overhead de decodificação em tempo de execução |
 
 <details>
@@ -366,47 +366,58 @@ O próprio build de frontend é stateless e escala horizontalmente como assets e
 
 ### Configuração local
 
-1. Instale as dependências.
-2. Garanta que um backend compatível esteja disponível atrás do proxy Nginx `/api`.
-3. Inicie o servidor de desenvolvimento Angular.
+1. Inicie o backend Spring Boot local e suas dependências PostgreSQL, RabbitMQ e Redis.
+2. Instale as dependências do client.
+3. Inicie o servidor de desenvolvimento Angular, que chama diretamente o backend em `http://localhost:8080`.
 4. Autentique-se em `/user/login` ou crie uma nova conta em `/user/create`.
 
 ```bash
-yarn install
-yarn start
+# Na raiz do repositório:
+# Configure o .env da raiz a partir de .env.example, conforme o README principal.
+docker compose up -d --build --wait db queue cache server
+
+# Em outro terminal:
+cd client
+yarn install --frozen-lockfile
+npm start
 ```
 
 ### Ambiente e configuração
 
-O bundle Angular usa o caminho relativo `/api` em [`angular.json`](./angular.json). O template Nginx da imagem Docker resolve `API_UPSTREAM` quando o container inicia, permitindo promover a mesma imagem sem rebuild por ambiente.
+O Angular tem três destinos de API explícitos. Cada serviço mantém seu caminho de recurso (como `/user`, `/transaction`, `/payment-request` ou `/notifications/stream`) e o acrescenta à URL base selecionada. As rotas do backend não mudam.
 
-| Configuração | Origem | Valor atual | Escopo |
+| Destino | Configuração de build | URL base da API | Uso |
 | --- | --- | --- | --- |
-| `API_URL` | `define` do build Angular | `/api` | Usada por `UserService`, `TransferService`, `PaymentRequestService` e `NotificationService` |
+| Desenvolvimento | `development` | `http://localhost:8080` | `npm start` / `ng serve` na máquina de desenvolvimento |
+| Produção | `production` | `https://api-auronix.joaopdias.dev.br` | `yarn build` ou `yarn build --configuration=production` |
+| Kubernetes | `kubernetes` | `/api` | Imagem Docker atrás do Nginx/Ingress Kubernetes |
 
-Se o nome interno do Service backend mudar, atualize o valor runtime `API_UPSTREAM` no container Nginx. Mantenha o caminho do navegador `/api`:
+As imagens do client para Kubernetes e Compose compilam somente o caminho same-origin `/api`. O Nginx resolve `API_UPSTREAM` quando o container inicia e encaminha `/api/...` ao Service interno do servidor. O Compose define `server:<porta configurada>`; no Kubernetes, o valor vem do ConfigMap `auronix-config`. Somente o client é exposto pelo Ingress público Kubernetes.
+
+Se o nome do Service interno mudar, atualize o valor runtime `API_UPSTREAM`. No Compose local, o padrão é:
 
 ```json
-API_UPSTREAM=auronix-server:8080
+API_UPSTREAM=server:8080
 ```
 
 ## Execução do Projeto
 
 | Objetivo | Comando | Resultado |
 | --- | --- | --- |
-| Iniciar um servidor local de desenvolvimento | `yarn start` | Executa `ng serve` usando a configuração de build de desenvolvimento |
+| Iniciar um servidor local de desenvolvimento | `npm start` | Executa `ng serve` usando a configuração de build de desenvolvimento |
 | Build contínuo durante o desenvolvimento | `yarn watch` | Executa `ng build --watch --configuration development` |
-| Produzir um build de produção | `yarn build` | Gera artefatos estáticos em `dist/auronix/browser/` |
+| Produzir um build de produção | `yarn build` | Usa `https://api-auronix.joaopdias.dev.br` |
+| Produzir um build Kubernetes | `yarn build --configuration=kubernetes` | Compila o caminho same-origin `/api` |
 | Executar a suíte de testes | `yarn test --watch=false` | Executa a suíte versionada de Vitest em modo sem watch |
 
 Para deployment em produção, este repositório atualmente fornece apenas o build de frontend. O fluxo esperado é:
 
 ```bash
 yarn install
-yarn build
+yarn build --configuration=production
 ```
 
-Em seguida, publique `dist/auronix/browser/` na plataforma de hospedagem estática de sua escolha e garanta que o frontend implantado consiga alcançar uma origem compatível de backend/API.
+O build Angular de produção mantém o endpoint de API de produção existente. O Dockerfile usa a configuração Kubernetes separada para o Nginx encaminhar `/api` internamente. `make validate-angular` compila as três configurações e verifica que cada bundle contém apenas sua URL base de API.
 
 <a id="pt-estrategia-de-testes"></a>
 ## Estratégia de Testes

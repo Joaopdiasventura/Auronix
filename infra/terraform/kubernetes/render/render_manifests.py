@@ -12,12 +12,12 @@ from pathlib import Path
 
 def main() -> int:
     query = json.load(sys.stdin)
-    server_root = Path(__file__).resolve().parents[4]
+    repo_root = Path(__file__).resolve().parents[4]
     overlay = query["environment"]
     if overlay not in {"staging", "production"}:
         raise ValueError("environment must be staging or production")
     rendered = subprocess.run(
-        ["kubectl", "kustomize", str(server_root / "k8s" / "overlays" / overlay)],
+        ["kubectl", "kustomize", str(repo_root / "k8s" / "overlays" / overlay)],
         check=True,
         capture_output=True,
         text=True,

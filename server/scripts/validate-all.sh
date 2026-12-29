@@ -33,7 +33,8 @@ docker compose config --quiet
 if [[ "$SKIP_COMPOSE" != true ]]; then bash "$SCRIPT_DIR/validate-local.sh"; fi
 bash "$SCRIPT_DIR/validate-testcontainers.sh"
 docker build -t auronix-server:validation "$SERVER_ROOT"
-docker build --build-arg API_URL=/api -t auronix-client:validation "$REPO_ROOT/client"
+docker build -t auronix-client:validation "$REPO_ROOT/client"
+bash "$REPO_ROOT/client/scripts/validate-api-configs.sh"
 bash "$SCRIPT_DIR/validate-k8s-offline.sh"
 bash "$SCRIPT_DIR/validate-terraform.sh"
 if [[ "$INCLUDE_KIND" == true ]]; then bash "$SCRIPT_DIR/validate-k8s-kind.sh"; fi

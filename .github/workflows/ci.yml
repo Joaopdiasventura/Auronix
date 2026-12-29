@@ -68,6 +68,9 @@ jobs:
       - name: Test client
         working-directory: client
         run: yarn test --watch=false
+      - name: Validate development, production, and Kubernetes API targets
+        working-directory: client
+        run: bash ./scripts/validate-api-configs.sh
       - name: Build client
         working-directory: client
         run: yarn build

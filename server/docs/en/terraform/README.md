@@ -32,10 +32,10 @@ Staging/production Kustomize includes the application namespace, client and serv
 For each environment, copy the examples to the ignored filenames used by the preflight:
 
 ```sh
-cp server/infra/terraform/aws/backend.staging.hcl.example server/infra/terraform/aws/backend.staging.hcl
-cp server/infra/terraform/aws/environments/staging.tfvars.example server/infra/terraform/aws/environments/staging.tfvars
-cp server/infra/terraform/kubernetes/backend.staging.hcl.example server/infra/terraform/kubernetes/backend.staging.hcl
-cp server/infra/terraform/kubernetes/environments/staging.tfvars.example server/infra/terraform/kubernetes/environments/staging.tfvars
+cp infra/terraform/aws/backend.staging.hcl.example infra/terraform/aws/backend.staging.hcl
+cp infra/terraform/aws/environments/staging.tfvars.example infra/terraform/aws/environments/staging.tfvars
+cp infra/terraform/kubernetes/backend.staging.hcl.example infra/terraform/kubernetes/backend.staging.hcl
+cp infra/terraform/kubernetes/environments/staging.tfvars.example infra/terraform/kubernetes/environments/staging.tfvars
 ```
 
 Use `production` for production files. Configure the backend bucket and key, an existing Secrets Manager secret ARN, ECR image tags or digests, an ACM certificate ARN, and the DNS host. Secret values belong in AWS Secrets Manager. Review the IAM policy scope and cluster identity before any apply.
@@ -50,13 +50,13 @@ Use `production` for production files. Configure the backend bucket and key, an 
 Example commands (these are deliberate administrator commands, not validation script or CI commands):
 
 ```sh
-terraform -chdir=server/infra/terraform/aws init -backend-config=backend.staging.hcl
-terraform -chdir=server/infra/terraform/aws plan -var-file=environments/staging.tfvars -out=staging.tfplan
-# After reviewing the plan and authorizing it: terraform -chdir=server/infra/terraform/aws apply staging.tfplan
+terraform -chdir=infra/terraform/aws init -backend-config=backend.staging.hcl
+terraform -chdir=infra/terraform/aws plan -var-file=environments/staging.tfvars -out=staging.tfplan
+# After reviewing the plan and authorizing it: terraform -chdir=infra/terraform/aws apply staging.tfplan
 aws eks update-kubeconfig --region us-east-1 --name auronix-staging --alias auronix-staging
-terraform -chdir=server/infra/terraform/kubernetes init -backend-config=backend.staging.hcl
-terraform -chdir=server/infra/terraform/kubernetes plan -var-file=environments/staging.tfvars -out=staging-kubernetes.tfplan
-# After reviewing the plan and authorizing it: terraform -chdir=server/infra/terraform/kubernetes apply staging-kubernetes.tfplan
+terraform -chdir=infra/terraform/kubernetes init -backend-config=backend.staging.hcl
+terraform -chdir=infra/terraform/kubernetes plan -var-file=environments/staging.tfvars -out=staging-kubernetes.tfplan
+# After reviewing the plan and authorizing it: terraform -chdir=infra/terraform/kubernetes apply staging-kubernetes.tfplan
 ```
 
 GitHub Actions and validation scripts do not run applies or destroys. `make aws-preflight` is read-only: it checks account and EKS access, saves both stack plans, reports creates/updates/replacements/deletes and fails on any destructive plan, then runs server-side dry-run and diff for the rendered configuration. It requires the correct private EKS network path and configured local backend/tfvars files. On a brand-new cluster, server-side validation of External Secrets resources also requires the External Secrets CRDs already to be present; the first deliberate Kubernetes apply installs the Helm chart and its CRDs before applying those resources.
@@ -74,6 +74,7 @@ Run local checks in this order:
 ```sh
 make validate-terraform
 make validate-k8s
+make validate-angular
 make validate
 make validate-kind       # optional local Kind integration; creates/reuses only kind-auronix-validation
 ```

@@ -4,6 +4,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$SERVER_ROOT/.." && pwd)"
+K8S_ROOT="$REPO_ROOT/k8s"
 CLUSTER_NAME="auronix-validation"
 NODE_IMAGE="kindest/node:v1.36.1"
 KEEP_CLUSTER=false
@@ -141,10 +142,10 @@ k cluster-info
 
 bash "$SCRIPT_DIR/validate-k8s-offline.sh"
 docker build -t "$IMAGE_V1" -t "$IMAGE_V2" "$SERVER_ROOT"
-docker build --build-arg API_URL=/api -t "$CLIENT_IMAGE" "$REPO_ROOT/client"
+docker build -t "$CLIENT_IMAGE" "$REPO_ROOT/client"
 kind load docker-image "$IMAGE_V1" "$IMAGE_V2" "$CLIENT_IMAGE" --name "$CLUSTER_NAME"
 
-k apply -k "$SERVER_ROOT/k8s/overlays/local"
+k apply -k "$K8S_ROOT/overlays/local"
 for resource in statefulset/postgres statefulset/rabbitmq deployment/redis deployment/server deployment/client; do
   k -n "$NAMESPACE" rollout status "$resource" --timeout=420s
 done

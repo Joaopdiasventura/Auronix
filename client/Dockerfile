@@ -9,8 +9,7 @@ RUN yarn install --frozen-lockfile
 
 COPY . .
 
-ARG API_URL=/api
-RUN yarn build --define "API_URL='${API_URL}'"
+RUN yarn build --configuration=kubernetes
 
 FROM nginx:1.31.11-alpine
 

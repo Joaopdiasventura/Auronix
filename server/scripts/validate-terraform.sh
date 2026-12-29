@@ -3,7 +3,8 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
-TERRAFORM_ROOT="$SERVER_ROOT/infra/terraform"
+REPO_ROOT="$(cd -- "$SERVER_ROOT/.." && pwd)"
+TERRAFORM_ROOT="$REPO_ROOT/infra/terraform"
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || {
@@ -34,7 +35,7 @@ if command -v trivy >/dev/null 2>&1; then
     --skip-dirs "$TERRAFORM_ROOT/kubernetes/.terraform" \
     "$TERRAFORM_ROOT"
 elif command -v docker >/dev/null 2>&1; then
-  docker run --rm -v "$SERVER_ROOT:/work" aquasec/trivy:0.77.0 config \
+  docker run --rm -v "$REPO_ROOT:/work" aquasec/trivy:0.77.0 config \
     --severity HIGH,CRITICAL --exit-code 1 \
     --ignorefile /work/infra/terraform/.trivyignore \
     --skip-dirs /work/infra/terraform/aws/.terraform \

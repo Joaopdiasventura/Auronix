@@ -20,7 +20,7 @@ cd server
 ./mvnw package -DskipTests
 cd ..
 docker build -t auronix-server:local ./server
-docker build --build-arg API_URL=/api -t auronix-client:local ./client
+docker build -t auronix-client:local ./client
 ```
 
 Run the PostgreSQL Testcontainers integration suite with `bash server/scripts/validate-testcontainers.sh`.
@@ -32,6 +32,7 @@ Run Terraform and Kubernetes validation before any cloud preflight:
 ```sh
 make validate-terraform
 make validate-k8s
+make validate-angular
 make validate
 ```
 

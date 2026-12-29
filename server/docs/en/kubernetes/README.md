@@ -1,6 +1,8 @@
 # Kubernetes workloads
 
-`server/k8s/base` and `server/k8s/overlays` are the only workload manifest source. Terraform's Kubernetes root renders these overlays; the offline and Kind checks use the same Kustomize tree. There is no parallel flat YAML deployment path.
+`k8s/base` and `k8s/overlays` are the only workload manifest source. Terraform's Kubernetes root renders these overlays; the offline and Kind checks use the same Kustomize tree. There is no parallel flat YAML deployment path.
+
+The Kubernetes client image is built with Angular's named `kubernetes` configuration and embeds `/api`. The browser stays same-origin and Nginx proxies that path to the internal server Service. The separate Angular production build keeps the configured public production API URL, while `npm start` uses the local backend directly at `http://localhost:8080`.
 
 ## Components and network paths
 
@@ -34,6 +36,7 @@ Render and validate all environments offline:
 
 ```sh
 bash server/scripts/validate-k8s-offline.sh
+make validate-angular
 ```
 
 Run the Kind integration suite:

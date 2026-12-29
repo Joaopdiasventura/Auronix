@@ -9,3 +9,13 @@ client/node_modules/
 client/dist/
 client/.angular/
 server/target/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+!**/*.tfvars.example
+**/backend.*.hcl
+!**/backend.*.hcl.example

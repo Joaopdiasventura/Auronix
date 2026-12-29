@@ -48,7 +48,7 @@ jobs:
         run: docker build -t auronix-server:ci ./server
 
       - name: Build local client image
-        run: docker build --build-arg API_URL=/api -t auronix-client:ci ./client
+        run: docker build -t auronix-client:ci ./client
 
       - name: Validate Kubernetes overlays offline
         run: bash ./server/scripts/validate-k8s-offline.sh

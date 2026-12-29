@@ -1,6 +1,8 @@
 # Workloads Kubernetes
 
-`server/k8s/base` e `server/k8s/overlays` são a única fonte dos manifests. Terraform, validação offline e Kind usam o mesmo Kustomize. Não há uma segunda árvore plana de YAML.
+`k8s/base` e `k8s/overlays` são a única fonte dos manifests. Terraform, validação offline e Kind usam o mesmo Kustomize. Não há uma segunda árvore plana de YAML.
+
+A imagem do client Kubernetes é compilada com a configuração Angular nomeada `kubernetes` e inclui `/api`. O navegador permanece same-origin e o Nginx encaminha esse caminho ao Service interno do servidor. O build Angular de produção mantém a URL pública de API configurada; `npm start` usa diretamente o backend local em `http://localhost:8080`.
 
 - `client`: Angular servido por Nginx, Service interno, probes e limites. Usa caminho relativo `/api`, encaminhado pelo Nginx a `auronix-server:8080`, sem buffering para SSE.
 - `server`: Spring Boot, Service ClusterIP, probes de startup/liveness/readiness, limites, encerramento gracioso e HPA.
@@ -18,6 +20,7 @@ Validação offline e Kind:
 
 ```sh
 bash server/scripts/validate-k8s-offline.sh
+make validate-angular
 bash server/scripts/validate-k8s-kind.sh
 bash server/scripts/validate-k8s-kind.sh --keep-cluster
 bash server/scripts/validate-k8s-kind.sh --destroy-cluster

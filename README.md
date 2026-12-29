@@ -8,7 +8,7 @@ Python is an offline training job. Java loads the active model and calculates li
 
 Install Docker Engine or Docker Desktop with the Compose v2 plugin (2.20 or newer), Git, and Bash. `make` is optional; each Makefile target has an equivalent script or Compose command. The stack builds its own Java, Node, and Python containers, so those runtimes are not required just to run the application.
 
-For `make validate`, also install JDK 25, Terraform 1.17.3, kubectl 1.36.8, Python 3.13, and `curl`, plus Trivy 0.77.0 or Docker for its scanner fallback. `make validate-kind` also requires Kind 0.33.0. The AWS preflight additionally requires AWS CLI, configured AWS access from the private network, local backend/tfvars files, and the explicit expected account ID.
+For `make validate`, also install JDK 25, Node.js 24.11.1, Yarn 1.22.22, Terraform 1.17.3, kubectl 1.36.8, Python 3.13, and `curl`, plus Trivy 0.77.0 or Docker for its scanner fallback. `make validate-kind` also requires Kind 0.33.0. The AWS preflight additionally requires AWS CLI, configured AWS access from the private network, local backend/tfvars files, and the explicit expected account ID.
 
 Copy the sample configuration and use local-only credentials:
 
@@ -37,6 +37,17 @@ docker compose up -d --build --wait
 This reset command was not run as part of this change. Persistent and deployed databases must stay on their existing migration history until a separately planned compatibility strategy is in place.
 
 Open the client at [http://localhost:4200](http://localhost:4200). The server is at [http://localhost:8080](http://localhost:8080), with readiness at [http://localhost:8080/actuator/health/readiness](http://localhost:8080/actuator/health/readiness). The RabbitMQ management UI is at [http://localhost:15672](http://localhost:15672); use the local values from `.env`.
+
+To run Angular directly with `npm start` instead of the Compose client container, start only the local backend and its dependencies from the repository root, then start Angular in a second terminal:
+
+```sh
+docker compose up -d --build --wait db queue cache server
+cd client
+yarn install --frozen-lockfile
+npm start
+```
+
+The development build calls `http://localhost:8080` directly, so this workflow needs no client container, Nginx, or Kubernetes. The production Angular build uses `https://api-auronix.joaopdias.dev.br`. The Kubernetes image explicitly uses the `kubernetes` Angular configuration, which compiles `/api`; Nginx proxies that same-origin path to the internal server Service. Compose uses the same `/api` image configuration and sets `API_UPSTREAM=server:<configured port>` on its client container.
 
 ## Fraud model bootstrap
 
@@ -95,7 +106,8 @@ The database and broker state use named volumes. PostgreSQL is published on the 
 | `make clean-local-volumes` | **Destructively remove** database and broker volumes                      |
 | `make validate-k8s`        | Render and validate all local, staging, and production Kubernetes overlays |
 | `make validate-terraform`  | Validate both Terraform stacks and scan their configuration                |
-| `make validate`            | Run Java, Testcontainers, image build, Kubernetes, and Terraform checks     |
+| `make validate-angular`    | Build and verify the development, production, and Kubernetes API targets  |
+| `make validate`            | Run Java, Testcontainers, image builds, Angular API, Kubernetes, and Terraform checks |
 | `make validate-kind`       | Run the full in-cluster integration check using a local Kind cluster       |
 | `make aws-preflight`       | Save AWS and Kubernetes plans and run read-only EKS checks                  |
 
@@ -113,19 +125,19 @@ For the standalone Python module, see [`models/README.md`](models/README.md). Th
 
 ## AWS and Kubernetes infrastructure
 
-Terraform is split into independent state roots under `server/infra/terraform/aws` and `server/infra/terraform/kubernetes`. The AWS stack provisions VPC public/private subnets, EKS managed nodes, ECR repositories, OIDC workload roles, the EBS CSI add-on, and IAM for the AWS Load Balancer Controller and External Secrets. The Kubernetes stack installs those add-ons and applies the Kustomize overlays for the client, Spring server, PostgreSQL, RabbitMQ, and Redis. Local, staging, and production overlays are kept under `server/k8s`; the Python fraud-model project remains an external one-shot CLI workflow.
+Terraform is split into independent state roots under `infra/terraform/aws` and `infra/terraform/kubernetes`. The AWS stack provisions VPC public/private subnets, EKS managed nodes, ECR repositories, OIDC workload roles, the EBS CSI add-on, and IAM for the AWS Load Balancer Controller and External Secrets. The Kubernetes stack installs those add-ons and applies the Kustomize overlays for the client, Spring server, PostgreSQL, RabbitMQ, and Redis. Local, staging, and production overlays are kept under `k8s`; the Python fraud-model project remains an external one-shot CLI workflow.
 
 Staging and production use independent S3 backend keys for each Terraform stack. Copy the matching `backend.ENV.hcl.example` and `environments/ENV.tfvars.example` files into ignored local files, configure the encrypted/versioned state bucket, and set non-secret values such as ECR image references, ingress host, ACM certificate ARN, and the Secrets Manager secret ARN. Put production database, RabbitMQ, and JWT values in AWS Secrets Manager before provisioning. Terraform stores only the secret ARN and IAM policy; External Secrets syncs the allowed properties to the namespace. Never place secret values in tfvars or Terraform-managed Kubernetes Secret values.
 
 The deployment order is AWS/EKS, kube access, then Kubernetes. Review the infrastructure plans first, then make deliberate manual applies from an administrator workstation or VPC-connected runner. For example, after copying and configuring the ignored files:
 
 ```sh
-terraform -chdir=server/infra/terraform/aws init -backend-config=backend.production.hcl
-terraform -chdir=server/infra/terraform/aws plan -var-file=environments/production.tfvars -out=production.tfplan
+terraform -chdir=infra/terraform/aws init -backend-config=backend.production.hcl
+terraform -chdir=infra/terraform/aws plan -var-file=environments/production.tfvars -out=production.tfplan
 # Review production.tfplan, then apply it manually when authorized.
 aws eks update-kubeconfig --region us-east-1 --name auronix-production --alias auronix-production
-terraform -chdir=server/infra/terraform/kubernetes init -backend-config=backend.production.hcl
-terraform -chdir=server/infra/terraform/kubernetes plan -var-file=environments/production.tfvars -out=production-kubernetes.tfplan
+terraform -chdir=infra/terraform/kubernetes init -backend-config=backend.production.hcl
+terraform -chdir=infra/terraform/kubernetes plan -var-file=environments/production.tfvars -out=production-kubernetes.tfplan
 # Review production-kubernetes.tfplan, then apply it manually when authorized.
 ```
 
@@ -133,4 +145,4 @@ terraform -chdir=server/infra/terraform/kubernetes plan -var-file=environments/p
 
 PostgreSQL and RabbitMQ each use a single StatefulSet replica with an encrypted gp3 EBS volume in AWS, `Retain` reclaim behavior, health probes, and resource bounds. This is persistent storage, not high availability. Redis is a single-replica ephemeral cache with persistence disabled; its contents are lost on replacement. A practical PostgreSQL recovery path is to run an authorized backup client inside the VPC, stream a custom-format `pg_dump` to a local protected file, upload it to a versioned S3 bucket with SSE-KMS, and regularly test restore into a new volume before switching service traffic. No automated backup scheduler or cross-AZ database failover is provisioned here.
 
-The offline validation order is `make validate-terraform`, `make validate-k8s`, then `make validate`; use `make validate-kind` for the disposable local integration cluster. The external Python CLI can reach the private database through an approved VPC runner, VPN, or SSM port-forward; do not expose the PostgreSQL Service or endpoint publicly. See [`server/docs/en/terraform/README.md`](server/docs/en/terraform/README.md) and [`server/docs/en/kubernetes/README.md`](server/docs/en/kubernetes/README.md) for details.
+The offline validation order is `make validate-terraform`, `make validate-k8s`, `make validate-angular`, then `make validate`; use `make validate-kind` for the disposable local integration cluster. The external Python CLI can reach the private database through an approved VPC runner, VPN, or SSM port-forward; do not expose the PostgreSQL Service or endpoint publicly. See [`server/docs/en/terraform/README.md`](server/docs/en/terraform/README.md) and [`server/docs/en/kubernetes/README.md`](server/docs/en/kubernetes/README.md) for details.

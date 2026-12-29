@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$SERVER_ROOT/.." && pwd)"
 OUTPUT_DIR="$SERVER_ROOT/target/k8s"
+K8S_ROOT="$REPO_ROOT/k8s"
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || {
@@ -23,7 +24,7 @@ mkdir -p "$OUTPUT_DIR"
 
 for environment in local staging production; do
   rendered="$OUTPUT_DIR/$environment.yaml"
-  kubectl kustomize "$SERVER_ROOT/k8s/overlays/$environment" > "$rendered"
+  kubectl kustomize "$K8S_ROOT/overlays/$environment" > "$rendered"
   printf 'Rendered %s to %s\n' "$environment" "$rendered"
   python3 - "$rendered" "$environment" <<'PY'
 import sys

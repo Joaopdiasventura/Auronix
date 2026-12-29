@@ -4,7 +4,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$SERVER_ROOT/.." && pwd)"
-TF_ROOT="$SERVER_ROOT/infra/terraform"
+TF_ROOT="$REPO_ROOT/infra/terraform"
 ENVIRONMENT="${AURONIX_ENVIRONMENT:-staging}"
 AWS_REGION="${AURONIX_AWS_REGION:-us-east-1}"
 CLUSTER_NAME="${AURONIX_CLUSTER_NAME:-auronix-$ENVIRONMENT}"
@@ -24,10 +24,10 @@ usage() {
 Read-only AWS/EKS preflight. This script never runs terraform apply/destroy or kubectl apply.
 
 Required local files (copy the committed examples, then configure non-secret values):
-  server/infra/terraform/aws/backend.ENV.hcl
-  server/infra/terraform/kubernetes/backend.ENV.hcl
-  server/infra/terraform/aws/environments/ENV.tfvars
-  server/infra/terraform/kubernetes/environments/ENV.tfvars
+  infra/terraform/aws/backend.ENV.hcl
+  infra/terraform/kubernetes/backend.ENV.hcl
+  infra/terraform/aws/environments/ENV.tfvars
+  infra/terraform/kubernetes/environments/ENV.tfvars
 
 Select ENV with AURONIX_ENVIRONMENT=staging|production. Set
 AURONIX_EXPECTED_AWS_ACCOUNT to the exact 12-digit account you intend to inspect.

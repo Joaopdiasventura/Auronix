@@ -16,7 +16,7 @@ services:
       - "${AURONIX_DB_HOST_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./server/k8s/base/postgres-init.sh:/docker-entrypoint-initdb.d/10-auronix-roles.sh:ro
+      - ./k8s/base/postgres-init.sh:/docker-entrypoint-initdb.d/10-auronix-roles.sh:ro
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s

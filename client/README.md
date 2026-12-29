@@ -292,7 +292,7 @@ sequenceDiagram
 | Cookie-backed auth with server decoding     | Avoids token storage in the browser and keeps session authority on the backend | Requires coordinated server cookie, CORS, and deployment configuration                           |
 | SSE for notifications                       | Efficient one-way real-time updates for transfer status                        | Less flexible than duplex channels and currently lacks explicit client-side reconnect strategy   |
 | Cursor pagination for transfers             | Stable pagination under concurrent writes and large histories                  | More complex than offset pagination for debugging and manual API inspection                      |
-| Relative compile-time `API_URL` path        | The same client image can move between environments                            | Nginx must have the correct runtime `API_UPSTREAM` service name                                  |
+| Named Angular API build configurations     | Local development, existing production API, or same-origin Kubernetes routing | Nginx needs the correct runtime `API_UPSTREAM` service name                                     |
 | `BarcodeDetector` plus `jsqr` fallback      | Best-effort camera support across browsers                                     | Adds CommonJS optimization warnings and some runtime decoding overhead                           |
 
 <details>
@@ -380,47 +380,58 @@ The frontend build itself is stateless and scales horizontally as static assets.
 
 ### Local setup
 
-1. Install dependencies.
-2. Ensure a compatible backend is running behind the Nginx `/api` proxy.
-3. Start the Angular development server.
+1. Start the local Spring Boot backend and its PostgreSQL, RabbitMQ, and Redis dependencies.
+2. Install client dependencies.
+3. Start the Angular development server, which calls the backend directly at `http://localhost:8080`.
 4. Authenticate through `/user/login` or create a new account through `/user/create`.
 
 ```bash
-yarn install
-yarn start
+# From the repository root:
+# Ensure the root .env has been created from .env.example as described in the root README.
+docker compose up -d --build --wait db queue cache server
+
+# In a second terminal:
+cd client
+yarn install --frozen-lockfile
+npm start
 ```
 
 ### Environment and configuration
 
-The Angular bundle uses the relative `/api` path from [`angular.json`](./angular.json). The Docker image's Nginx template resolves `API_UPSTREAM` at container startup, so the image can be promoted without an environment-specific rebuild.
+Angular has three explicit API targets. Each service keeps its existing resource path (such as `/user`, `/transaction`, `/payment-request`, or `/notifications/stream`) and appends it to the selected base URL. Backend route semantics are unchanged.
 
-| Configuration | Source                 | Current value           | Scope                                                                                        |
-| ------------- | ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
-| `API_URL`     | Angular build `define` | `/api` | Used by `UserService`, `TransferService`, `PaymentRequestService`, and `NotificationService` |
+| Target | Build configuration | API base URL | Use |
+| --- | --- | --- | --- |
+| Development | `development` | `http://localhost:8080` | `npm start` / `ng serve` on the developer machine |
+| Production | `production` | `https://api-auronix.joaopdias.dev.br` | `yarn build` or `yarn build --configuration=production` |
+| Kubernetes | `kubernetes` | `/api` | Docker image used behind Kubernetes Nginx/Ingress |
 
-If the internal backend service name changes, update the runtime `API_UPSTREAM` environment value supplied to the Nginx container. Keep the browser path `/api`:
+The Kubernetes and Compose client images compile the same-origin `/api` path. Nginx resolves `API_UPSTREAM` when the container starts and proxies `/api/...` to the internal server service. Compose sets it to `server:<configured port>`; Kubernetes reads it from the `auronix-config` ConfigMap. Only the client is exposed through the public Kubernetes Ingress.
+
+If the internal backend service name changes, update the runtime `API_UPSTREAM` value. For local Compose, its default is:
 
 ```json
-API_UPSTREAM=auronix-server:8080
+API_UPSTREAM=server:8080
 ```
 
 ## Running the Project
 
 | Goal                                | Command                   | Result                                                    |
 | ----------------------------------- | ------------------------- | --------------------------------------------------------- |
-| Start a local dev server            | `yarn start`              | Runs `ng serve` using the development build configuration |
+| Start a local dev server            | `npm start`               | Runs `ng serve` using the development build configuration |
 | Continuous build during development | `yarn watch`              | Runs `ng build --watch --configuration development`       |
-| Produce a production build          | `yarn build`              | Emits static artifacts under `dist/auronix/browser/`      |
+| Produce a production build          | `yarn build`              | Uses `https://api-auronix.joaopdias.dev.br`                |
+| Produce a Kubernetes build          | `yarn build --configuration=kubernetes` | Compiles the same-origin `/api` path              |
 | Run the test suite                  | `yarn test --watch=false` | Executes the checked-in Vitest suite in non-watch mode    |
 
 For production deployment, this repository currently provides the frontend build only. The expected workflow is:
 
 ```bash
 yarn install
-yarn build
+yarn build --configuration=production
 ```
 
-Then publish `dist/auronix/browser/` to the static hosting platform of choice and make sure the deployed frontend can reach a compatible backend/API origin.
+The production Angular build retains the existing production API endpoint. The Dockerfile builds the separate Kubernetes configuration so Nginx can proxy `/api` internally. `make validate-angular` builds all three configurations and checks that each emitted bundle contains only its intended API base URL.
 
 <a id="en-testing-strategy"></a>
 
