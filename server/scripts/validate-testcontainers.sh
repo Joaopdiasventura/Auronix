@@ -3,6 +3,13 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+VERIFY_EXISTING=false
+case "${1:-}" in
+  "") ;;
+  --verify-existing) VERIFY_EXISTING=true ;;
+  -h|--help) printf 'Usage: validate-testcontainers.sh [--verify-existing]\n'; exit 0 ;;
+  *) printf 'error: unknown option: %s\n' "$1" >&2; exit 2 ;;
+esac
 cd "$SERVER_ROOT"
 
 for command_name in docker python3 java; do
@@ -11,7 +18,9 @@ for command_name in docker python3 java; do
     exit 127
   }
 done
-./mvnw -q -Dtest=FinancePostgresIntegrationTest test
+if [[ "$VERIFY_EXISTING" != true ]]; then
+  ./mvnw -q -Dtest=FinancePostgresIntegrationTest test
+fi
 report="target/surefire-reports/TEST-dev.joaopdias.auronix.integration.FinancePostgresIntegrationTest.xml"
 python3 - "$report" <<'PY'
 import sys

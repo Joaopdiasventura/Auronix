@@ -31,7 +31,7 @@ git diff --check
 )
 docker compose config --quiet
 if [[ "$SKIP_COMPOSE" != true ]]; then bash "$SCRIPT_DIR/validate-local.sh"; fi
-bash "$SCRIPT_DIR/validate-testcontainers.sh"
+bash "$SCRIPT_DIR/validate-testcontainers.sh" --verify-existing
 docker build -t auronix-server:validation "$SERVER_ROOT"
 docker build -t auronix-client:validation "$REPO_ROOT/client"
 bash "$REPO_ROOT/client/scripts/validate-api-configs.sh"

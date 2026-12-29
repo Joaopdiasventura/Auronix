@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM eclipse-temurin:26-jdk-jammy AS deps
+FROM eclipse-temurin:25-jdk-jammy AS deps
 
 WORKDIR /build
 
@@ -26,7 +26,7 @@ WORKDIR /build
 
 RUN java -Djarmode=layertools -jar target/app.jar extract --destination target/extracted
 
-FROM eclipse-temurin:26-jre-jammy AS final
+FROM eclipse-temurin:25-jre-jammy AS final
 
 ARG UID=10001
 RUN adduser \

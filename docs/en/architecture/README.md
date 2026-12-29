@@ -23,35 +23,65 @@ flowchart TD
     SSE --> Client
 ```
 
+The runtime components and the offline model job use separate paths:
+
+```mermaid
+flowchart LR
+    Browser[Browser] -->|REST and SSE| Angular[Angular client]
+    Angular -->|API calls| Spring[Spring Boot API and consumers]
+    Spring <--> PostgreSQL[(PostgreSQL: financial state, outbox, idempotency, model registry)]
+    Spring <--> RabbitMQ[(RabbitMQ: durable queues and domain events)]
+    Spring <--> Redis[(Redis: SSE metadata and Pub/Sub)]
+    RabbitMQ --> Spring
+    Spring -->|SSE| Angular
+    Python[Offline Python CLI: generate, validate, train, evaluate, publish] -->|inactive candidate / promotion| PostgreSQL
+    PostgreSQL -->|active parameters| Spring
+```
+
+The Python CLI runs as an explicit bounded job outside Kubernetes and never scores a live request. Spring Boot loads validated active parameters and performs inference in Java. RabbitMQ consumers are designed for at-least-once delivery with idempotent effects, not exactly-once delivery. Redis Pub/Sub fans live notifications across replicas but does not retain disconnected-client events for replay; PostgreSQL-backed HTTP reads remain the recovery path.
+
 ## Transfer Flow
 
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant API as HTTP transaction service
+    participant API as Spring Boot API
     participant PG as PostgreSQL
     participant OB as outbox_events
     participant PUB as Outbox publisher
     participant MQ as RabbitMQ
-    participant CON as Transfer consumer
+    participant CON as Fraud / transfer consumer
     participant REDIS as Redis Pub/Sub
     participant SSE as SSE replicas
     C->>API: POST /transaction
-    API->>PG: Validate payer account, payee account, amount, and current balance
-    API->>OB: Persist transfer.create in the same DB transaction
+    API->>PG: Validate request and persist PENDING_EVALUATION
+    API->>OB: Persist transfer.create in the same transaction
     PUB->>OB: Claim batch with FOR UPDATE SKIP LOCKED
     PUB->>MQ: Publish transfer.create
     MQ->>CON: Deliver message
-    CON->>PG: Insert eventId into processed_events
-    CON->>PG: Resolve accounts, lock both in deterministic UUID order
-    CON->>PG: Recheck balance, update balances, save ledger
-    CON->>OB: Persist transaction.completed in the same DB transaction
-    PUB->>MQ: Publish transaction.completed
-    MQ->>CON: Deliver completion notification event
-    CON->>REDIS: Publish realtime notification
-    REDIS->>SSE: Fan out to all replicas
+    alt Model unavailable
+        CON->>PG: Set TECHNICAL_FAILURE and enqueue state update
+    else Model loaded
+        CON->>PG: Read active model and prior attempt features
+        alt Score requires review
+            CON->>PG: Set UNDER_REVIEW and enqueue state update in outbox
+        else Score permits settlement
+            CON->>PG: Idempotency check and lock both accounts
+            alt Balance or settlement revalidation fails
+                CON->>PG: Set REJECTED and enqueue state update
+            else Settlement succeeds
+                CON->>PG: Recheck balance, update balances, save ledger
+                CON->>PG: Set COMPLETED and enqueue transaction.completed
+            end
+        end
+    end
+    PUB->>MQ: Publish completion or transfer-state notification
+    MQ->>REDIS: Notification consumer publishes to Redis Pub/Sub
+    REDIS->>SSE: Fan out to subscribed replicas
     SSE-->>C: Local emitter sends event when connected there
 ```
+
+If the model cannot be loaded, the request is recorded as `TECHNICAL_FAILURE`; the request is not automatically approved. A review decision stops before settlement, and a settlement failure is recorded as `REJECTED`. The client receives state updates without the score or internal reason codes. The outbox couples PostgreSQL changes to publish intent, while RabbitMQ can still redeliver if a process fails between broker acceptance and marking an outbox row published.
 
 The deterministic lock order matters because concurrent transfers may need the same pair of accounts from opposite directions. Sorting account IDs before acquiring `PESSIMISTIC_WRITE` locks makes competing transactions request locks in the same order, reducing predictable deadlock cycles. The balance is checked again inside the locked transaction because the earlier HTTP validation can become stale before the consumer settles the transfer.
 

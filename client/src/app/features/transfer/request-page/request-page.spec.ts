@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { NotificationEventType } from '../../../core/enums/notification/notification-event-type.enum';
 import { NotificationStreamEvent } from '../../../core/models/notification';
@@ -33,7 +33,7 @@ describe('TransferRequestPage', () => {
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: requestId }) } } },
-        { provide: NotificationService, useValue: { connect: () => events$.asObservable() } },
+        { provide: NotificationService, useValue: { connect: (): Observable<NotificationStreamEvent> => events$.asObservable() } },
         { provide: TransferService, useValue: { findRequest } },
       ],
     }).compileComponents();

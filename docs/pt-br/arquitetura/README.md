@@ -23,35 +23,65 @@ flowchart TD
     SSE --> Client
 ```
 
+Os componentes de runtime e o job de modelo offline usam caminhos separados:
+
+```mermaid
+flowchart LR
+    Browser[Navegador] -->|REST e SSE| Angular[Client Angular]
+    Angular -->|Chamadas de API| Spring[API e consumers Spring Boot]
+    Spring <--> PostgreSQL[(PostgreSQL: estado financeiro, outbox, idempotência, registry)]
+    Spring <--> RabbitMQ[(RabbitMQ: filas duráveis e eventos de domínio)]
+    Spring <--> Redis[(Redis: metadata SSE e Pub/Sub)]
+    RabbitMQ --> Spring
+    Spring -->|SSE| Angular
+    Python[CLI Python offline: gerar, validar, treinar, avaliar, publicar] -->|Candidato inativo / promoção| PostgreSQL
+    PostgreSQL -->|Parâmetros ativos| Spring
+```
+
+A CLI Python roda como job explícito e limitado fora do Kubernetes; ela não calcula score de uma solicitação online. O Spring Boot valida os parâmetros ativos e faz a inferência em Java. Consumers RabbitMQ são projetados para entrega at-least-once com efeitos idempotentes, não entrega exactly-once. Redis Pub/Sub distribui notificações ao vivo entre réplicas, mas não guarda eventos para replay após desconexão; leituras HTTP do PostgreSQL são o caminho de recuperação.
+
 ## Fluxo de Transferencia
 
 ```mermaid
 sequenceDiagram
     participant C as Cliente
-    participant API as TransactionService HTTP
+    participant API as API Spring Boot
     participant PG as PostgreSQL
     participant OB as outbox_events
     participant PUB as Outbox publisher
     participant MQ as RabbitMQ
-    participant CON as Transfer consumer
+    participant CON as Consumer antifraude / transferência
     participant REDIS as Redis Pub/Sub
     participant SSE as Réplicas SSE
     C->>API: POST /transaction
-    API->>PG: Valida origem, destino, valor e saldo atual
+    API->>PG: Valida solicitação e persiste PENDING_EVALUATION
     API->>OB: Persiste transfer.create na mesma transação
     PUB->>OB: Reivindica batch com FOR UPDATE SKIP LOCKED
     PUB->>MQ: Publica transfer.create
     MQ->>CON: Entrega mensagem
-    CON->>PG: Insere eventId em processed_events
-    CON->>PG: Resolve contas e bloqueia ambas por UUID ordenado
-    CON->>PG: Revalida saldo, atualiza saldos e salva ledger
-    CON->>OB: Persiste transaction.completed na mesma transação
-    PUB->>MQ: Publica transaction.completed
-    MQ->>CON: Entrega evento de notificação de conclusão
-    CON->>REDIS: Publica notificação realtime
-    REDIS->>SSE: Distribui para todas as réplicas
+    alt Modelo indisponível
+        CON->>PG: Define TECHNICAL_FAILURE e enfileira atualização
+    else Modelo carregado
+        CON->>PG: Lê modelo ativo e features do histórico de tentativas
+        alt Score exige análise
+            CON->>PG: Define UNDER_REVIEW e enfileira atualização na outbox
+        else Score permite liquidação
+            CON->>PG: Checa idempotência e bloqueia ambas as contas
+            alt Saldo ou revalidação falha
+                CON->>PG: Define REJECTED e enfileira atualização
+            else Liquidação concluída
+                CON->>PG: Revalida saldo, atualiza contas e grava ledger
+                CON->>PG: Define COMPLETED e enfileira transaction.completed
+            end
+        end
+    end
+    PUB->>MQ: Publica notificação de conclusão ou estado
+    MQ->>REDIS: Consumer publica notificação em Redis Pub/Sub
+    REDIS->>SSE: Distribui às réplicas inscritas
     SSE-->>C: Emitter local envia evento quando conectado ali
 ```
+
+Se o modelo não puder ser carregado, o pedido vai para `TECHNICAL_FAILURE`; ele nunca é aprovado automaticamente. Uma decisão de análise para antes da liquidação, e uma falha financeira é registrada como `REJECTED`. O client recebe estado sem score ou códigos internos. A outbox vincula mudanças PostgreSQL à intenção de publicar; RabbitMQ ainda pode redeliver se o processo falhar entre aceitar a mensagem e marcar a linha como publicada.
 
 A ordenação determinística dos locks importa porque transferências concorrentes podem precisar do mesmo par de contas em direções opostas. Ordenar os IDs antes de adquirir locks `PESSIMISTIC_WRITE` faz transações concorrentes pedirem locks na mesma ordem, reduzindo ciclos previsíveis de deadlock. O saldo é checado novamente dentro da transação bloqueada porque a validação HTTP anterior pode ficar obsoleta antes da liquidação pelo consumer.
 
