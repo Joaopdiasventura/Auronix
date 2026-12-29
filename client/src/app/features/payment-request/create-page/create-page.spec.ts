@@ -72,7 +72,7 @@ describe('PaymentRequestCreatePage', () => {
     });
   });
 
-  it('creates a request and shows the share url', async () => {
+  it('creates a request and offers customer sharing actions without showing its id', async () => {
     await createComponent();
 
     fillInput('value', '150,00');
@@ -81,11 +81,10 @@ describe('PaymentRequestCreatePage', () => {
     fixture.detectChanges();
 
     const nativeElement = fixture.nativeElement as HTMLElement;
-    const shareUrl = nativeElement.querySelector('#share-url') as HTMLInputElement;
-
     expect(paymentRequestService.create).toHaveBeenCalledWith({ value: 15000 });
-    expect(nativeElement.textContent).toContain('request-id');
-    expect(shareUrl.value).toContain('/payment-request/request-id');
+    expect(nativeElement.textContent).toContain('Copiar link');
+    expect(nativeElement.textContent).toContain('Mostrar QR code');
+    expect(nativeElement.textContent).not.toContain('request-id');
   });
 
   it('shows the backend error message when the request creation fails', async () => {
@@ -134,7 +133,6 @@ describe('PaymentRequestCreatePage', () => {
     const nativeElement = fixture.nativeElement as HTMLElement;
     const valueInput = nativeElement.querySelector('#value') as HTMLInputElement;
 
-    expect(nativeElement.querySelector('#share-url')).toBeNull();
     expect(valueInput.value).toBe('');
     expect(component['createdPaymentRequest']()).toBeNull();
   });
@@ -194,7 +192,7 @@ describe('PaymentRequestCreatePage', () => {
 
     expect(share).toHaveBeenCalledWith({
       title: 'Cobrança Auronix',
-      text: 'Use este link para validar a cobrança.',
+      text: 'Use este link para consultar e pagar a cobrança.',
       url: `${window.location.origin}/payment-request/request-id`,
     });
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(

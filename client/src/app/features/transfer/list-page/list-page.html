@@ -14,23 +14,6 @@
     </div>
   }
 
-  <section class="history-overview" [class.content-fade-in]="!shouldShowSkeleton()">
-    @if (shouldShowSkeleton()) {
-      @for (item of metricSkeletonItems; track item) {
-        <app-skeleton-metric-card />
-      }
-    } @else {
-      @for (metric of pageMetrics(); track metric.label) {
-        <app-metric-card
-          [helper]="metric.helper"
-          [label]="metric.label"
-          [tone]="metric.tone"
-          [value]="metric.value"
-        />
-      }
-    }
-  </section>
-
   <section class="history-panel surface-card" [class.content-fade-in]="!shouldShowSkeleton()">
     @if (shouldShowSkeleton()) {
       <div class="history-toolbar" aria-hidden="true">
@@ -56,7 +39,7 @@
       <div class="history-toolbar">
         <div class="history-panel__copy">
           <span class="section-kicker">Página {{ page() + 1 }}</span>
-          <h2 class="section-title">Movimentações liquidadas</h2>
+          <h2 class="section-title">Movimentações recentes</h2>
         </div>
 
         <div class="history-toolbar__actions">

@@ -20,7 +20,9 @@ export class QrDisplay {
   public readonly downloadFileName = input('auronix-qr');
   public readonly kicker = input<string | null>(null);
   public readonly payload = input<string | null>(null);
+  public readonly showValue = input(true);
   public readonly title = input.required<string>();
+  public readonly valueLabel = input('Conteúdo');
   public readonly value = input.required<string>();
 
   protected readonly errorMessage = signal<string | null>(null);

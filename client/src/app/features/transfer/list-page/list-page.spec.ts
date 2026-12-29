@@ -120,7 +120,6 @@ describe('TransferListPage', () => {
 
     let nativeElement = fixture.nativeElement as HTMLElement;
 
-    expect(nativeElement.querySelector('app-skeleton-metric-card')).not.toBeNull();
     expect(nativeElement.querySelectorAll('app-skeleton-list-row')).toHaveLength(8);
     expect(nativeElement.querySelector('.page-shell')?.getAttribute('aria-busy')).toBe('true');
 
@@ -132,7 +131,6 @@ describe('TransferListPage', () => {
 
     nativeElement = fixture.nativeElement as HTMLElement;
 
-    expect(nativeElement.querySelector('app-skeleton-metric-card')).toBeNull();
     expect(nativeElement.querySelector('.page-shell')?.hasAttribute('aria-busy')).toBe(false);
     expect(nativeElement.textContent).toContain('Transferência enviada');
   });

@@ -2,15 +2,9 @@
   display: block;
 }
 
-.history-skeleton,
-.history-overview {
+.history-skeleton {
   display: grid;
   gap: var(--panel-gap);
-}
-
-.history-overview {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--stack-md);
 }
 
 .history-toolbar,
@@ -124,10 +118,6 @@
 }
 
 @media (min-width: 961px) {
-  .history-overview {
-    grid-template-columns: repeat(4, minmax(10rem, 1fr));
-  }
-
   .history-panel {
     padding: 1.25rem 1.5rem;
   }
@@ -148,17 +138,12 @@
 }
 
 @media (max-width: 960px) {
-  .history-overview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .history-toolbar__actions {
     justify-content: flex-start;
   }
 }
 
 @media (max-width: 760px) {
-  .history-overview,
   .history-row {
     grid-template-columns: 1fr;
   }

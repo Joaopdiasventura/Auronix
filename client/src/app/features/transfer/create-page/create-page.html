@@ -10,7 +10,7 @@
       </a>
     } @else {
       <a class="button button--ghost" pageHeaderActions routerLink="/transfer/key">
-        Voltar à chave
+        Voltar
       </a>
     }
   </app-page-header>
@@ -35,7 +35,7 @@
             Voltar à cobrança
           </a>
         } @else {
-          <a class="button button--secondary" routerLink="/transfer/key">Escolher outra chave</a>
+          <a class="button button--secondary" routerLink="/transfer/key">Escolher outro destinatário</a>
         }
         <a class="button button--ghost" routerLink="/payment-request/create">Nova cobrança</a>
       </div>
@@ -54,13 +54,13 @@
           <div class="authorization-form__snapshot" aria-hidden="true">
             @if (isPaymentRequestMode()) {
               <app-skeleton-readonly-grid
-                [fields]="4"
+                [fields]="2"
                 [labelWidths]="paymentRequestSnapshotSkeletonLabelWidths"
                 [valueWidths]="paymentRequestSnapshotSkeletonValueWidths"
               />
             } @else {
               <app-skeleton-readonly-grid
-                [fields]="3"
+                [fields]="2"
                 [labelWidths]="emailSnapshotSkeletonLabelWidths"
                 [valueWidths]="emailSnapshotSkeletonValueWidths"
               />
@@ -100,33 +100,30 @@
           }
 
           <div class="authorization-form__snapshot readonly-grid">
-            @if (isPaymentRequestMode()) {
+            @if (isEmailMode()) {
               <div class="readonly-field">
-                <span class="readonly-field__label">Identificador da cobrança</span>
-                <strong class="readonly-field__value">{{ paymentRequest()!.id }}</strong>
+                <span class="readonly-field__label">E-mail da conta</span>
+                <strong class="readonly-field__value">{{ payeeEmail() }}</strong>
               </div>
             }
 
             <div class="readonly-field">
-              <span class="readonly-field__label">{{ recipientIdentifierLabel() }}</span>
-              <strong class="readonly-field__value">{{ recipientIdentifier() }}</strong>
-            </div>
-
-            <div class="readonly-field">
-              <span class="readonly-field__label">Valor da transferência</span>
+              <span class="readonly-field__label">Valor</span>
               <strong class="readonly-field__value">
                 @if (isPaymentRequestMode()) {
                   {{ formattedValue() }}
                 } @else {
-                  {{ formattedValue() || 'Defina um valor para a operação' }}
+                  {{ formattedValue() || 'Defina o valor' }}
                 }
               </strong>
             </div>
 
-            <div class="readonly-field">
-              <span class="readonly-field__label">Conta favorecida</span>
-              <strong class="readonly-field__value">{{ payeeName() }}</strong>
-            </div>
+            @if (isPaymentRequestMode()) {
+              <div class="readonly-field">
+                <span class="readonly-field__label">Para</span>
+                <strong class="readonly-field__value">{{ payeeName() }}</strong>
+              </div>
+            }
           </div>
 
           @if (isEmailMode()) {

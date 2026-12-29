@@ -44,8 +44,9 @@ describe('TransferRequestPage', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('Em análise');
-    expect(element.textContent).toContain('Os saldos ainda não foram movimentados.');
+    expect(element.textContent).toContain('Confirme esta transferência');
+    expect(element.textContent).toContain('Confira o valor e o destinatário.');
+    expect(element.textContent).not.toContain(requestId);
     expect(element.textContent).not.toContain('score');
 
     events$.next({
@@ -62,7 +63,7 @@ describe('TransferRequestPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Concluída');
+    expect(element.textContent).toContain('Transferência concluída');
     expect(findRequest).toHaveBeenCalledTimes(2);
   });
 });

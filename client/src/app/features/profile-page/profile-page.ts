@@ -75,7 +75,7 @@ export class ProfilePage {
     this.credentialError.set(null);
     this.credentialMessage.set(null);
     if (!this.webAuthnBrowser.supportsWebAuthn()) {
-      this.credentialError.set('Use um navegador com WebAuthn em HTTPS ou localhost para cadastrar uma chave de acesso.');
+      this.credentialError.set('Este navegador não consegue cadastrar uma chave de acesso. Tente em outro navegador ou dispositivo.');
       return;
     }
 

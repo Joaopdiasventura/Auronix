@@ -7,26 +7,38 @@
     <div class="alert alert--error" aria-live="polite"><p>{{ errorMessage() }}</p></div>
   }
 
-  <article class="request-status surface-card" aria-live="polite">
+  <article class="request-status surface-card">
     @if (isLoading() && !request()) {
       <app-skeleton height="0.8rem" width="9rem" />
       <app-skeleton height="1.5rem" width="14rem" />
       <app-skeleton height="0.95rem" width="100%" />
     } @else if (request(); as currentRequest) {
-      <span class="section-kicker">{{ statusLabel() }}</span>
-      <h2>{{ formatAmount(currentRequest.amount) }}</h2>
-      <p>{{ statusDescription() }}</p>
+      <div class="request-status__heading">
+        <div>
+          <span class="section-kicker">Valor da transferência</span>
+          <h2>{{ formatAmount(currentRequest.amount) }}</h2>
+        </div>
+        @if (statusPresentation(); as presentation) {
+          <span aria-live="polite">
+            <app-status-chip [label]="presentation.label" [tone]="presentation.tone" />
+          </span>
+        }
+      </div>
+      <div class="request-status__message" aria-live="polite">
+        <span class="readonly-field__label">Para</span>
+        <strong>{{ currentRequest.recipientName || 'Conta protegida' }}</strong>
+        @if (currentRequest.recipientEmail) {
+          <span>{{ currentRequest.recipientEmail }}</span>
+        }
+        <p>{{ statusPresentation()?.description }}</p>
+      </div>
       <dl>
         <div>
-          <dt>Identificador</dt>
-          <dd>{{ currentRequest.id }}</dd>
-        </div>
-        <div>
-          <dt>Solicitada em</dt>
+          <dt>Data e hora</dt>
           <dd>{{ formatDate(currentRequest.createdAt) }}</dd>
         </div>
         <div>
-          <dt>Última atualização</dt>
+          <dt>Atualizada</dt>
           <dd>{{ formatDate(currentRequest.updatedAt) }}</dd>
         </div>
       </dl>

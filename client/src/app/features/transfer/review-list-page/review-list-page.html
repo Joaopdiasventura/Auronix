@@ -1,5 +1,5 @@
 <section class="page-shell" [attr.aria-busy]="isLoading() ? 'true' : null">
-  <app-page-header kicker="Transferências" title="Solicitações em revisão">
+  <app-page-header kicker="Transferências" title="Aguardando sua confirmação">
     <a class="button button--ghost" pageHeaderActions routerLink="/">Voltar ao painel</a>
   </app-page-header>
 
@@ -54,9 +54,11 @@
               <small>Atualizada {{ formatDate(request.updatedAt) }}</small>
             </div>
             <div class="review-row__action">
-              <app-status-chip label="Em revisão" tone="warning" />
+              @if (statusPresentation(request); as presentation) {
+                <app-status-chip [label]="presentation.label" [tone]="presentation.tone" />
+              }
               <a class="button button--secondary" [routerLink]="['/transfer/review', request.id]">
-                Conferir solicitação
+                Conferir transferência
               </a>
             </div>
           </article>
@@ -64,9 +66,9 @@
       </div>
     } @else if (!errorMessage()) {
       <app-empty-state
-        description="Quando uma solicitação precisar de uma confirmação adicional, ela aparecerá aqui."
-        eyebrow="Em revisão"
-        title="Nenhuma solicitação aguardando confirmação"
+        description="Se uma transferência precisar da sua confirmação, ela aparecerá aqui."
+        eyebrow="Transferências"
+        title="Nenhuma confirmação pendente"
       />
     }
   </section>

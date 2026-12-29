@@ -9,8 +9,8 @@
   <section class="transfer-key-layout">
     <form class="transfer-key-form surface-card" (submit)="submit($event)" novalidate>
       <div class="transfer-key-form__copy">
-        <span class="section-kicker">Chave</span>
-        <h2 class="section-title">Informe e-mail, link ou cobrança</h2>
+        <span class="section-kicker">Destinatário</span>
+        <h2 class="section-title">Informe um e-mail ou link de cobrança</h2>
       </div>
 
       @if (errorMessage()) {
@@ -21,8 +21,8 @@
 
       <app-input
         autocomplete="off"
-        hint="Aceita e-mail, link do app ou identificador de cobrança."
-        label="Chave de transferência"
+        hint="Use o e-mail da conta ou cole um link de cobrança Auronix."
+        label="E-mail ou link da cobrança"
         name="key"
         placeholder="maria@empresa.com"
         [formField]="transferKeyForm.key"

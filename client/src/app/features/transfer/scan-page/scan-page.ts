@@ -20,7 +20,7 @@ export class TransferScanPage {
     const resolution = resolveTransferKey(rawValue);
 
     if (resolution.kind == 'invalid') {
-      this.errorMessage.set('O QR code lido não contém um link, e-mail ou identificador válido');
+      this.errorMessage.set('O QR code lido não contém um link ou e-mail válido');
       return;
     }
 

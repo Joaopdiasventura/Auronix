@@ -6,17 +6,15 @@ import { AuthService } from '../../../core/services/auth/auth.service';
 import { NotificationService } from '../../../core/services/notification/notification.service';
 import { TransferService } from '../../../core/services/transfer/transfer.service';
 import { PageHeader } from '../../../shared/components/ui/page-header/page-header';
+import { StatusChip } from '../../../shared/components/ui/status-chip/status-chip';
 import { Skeleton } from '../../../shared/components/ui/skeleton/skeleton';
-import { SkeletonReadonlyGrid } from '../../../shared/components/ui/skeleton/skeleton-readonly-grid';
-import { SkeletonTimeline } from '../../../shared/components/ui/skeleton/skeleton-timeline';
-import { TimelineStep } from '../../../shared/view-models/ui';
 import { formatCurrency } from '../../../shared/utils/format-currency';
 import { formatDateTime } from '../../../shared/utils/format-date-time';
 import { httpErrorMessage } from '../../../shared/utils/http-error-message';
 
 @Component({
   selector: 'app-transfer-details-page',
-  imports: [PageHeader, RouterLink, Skeleton, SkeletonReadonlyGrid, SkeletonTimeline],
+  imports: [PageHeader, RouterLink, Skeleton, StatusChip],
   templateUrl: './details-page.html',
   styleUrl: './details-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,29 +39,6 @@ export class TransferDetailsPage {
   protected readonly shouldShowSkeleton = computed(
     () => this.isLoading() && this.transfer() == null,
   );
-  protected readonly transferMetaSkeletonLabelWidths = ['5.5rem', '4.75rem', '6rem'];
-  protected readonly transferMetaSkeletonValueWidths = ['12rem', '9rem', '9rem'];
-  protected readonly timelineSteps = computed<TimelineStep[]>(() => {
-    const transfer = this.transfer();
-    if (!transfer) return [];
-
-    return [
-      {
-        description: 'Transferência registrada no livro da conta.',
-        isCurrent: false,
-        label: 'Registro',
-        timestampLabel: this.formatDate(transfer.createdAt),
-        tone: 'info',
-      },
-      {
-        description: 'Liquidação concluída e refletida nos saldos das contas envolvidas.',
-        isCurrent: true,
-        label: 'Liquidação',
-        timestampLabel: this.formatDate(transfer.createdAt),
-        tone: 'success',
-      },
-    ];
-  });
 
   public constructor() {
     this.loadTransfer();
@@ -86,22 +61,8 @@ export class TransferDetailsPage {
     return formatDateTime(value);
   }
 
-  protected formatMoney(value: number): string {
-    return formatCurrency(value);
-  }
-
   protected isOutgoingTransfer(transfer: Transfer): boolean {
     return transfer.payer.id == this.authService.account()?.id;
-  }
-
-  protected resolveAmountTone(): 'danger' | 'success' {
-    return this.transfer() && this.isOutgoingTransfer(this.transfer()!) ? 'danger' : 'success';
-  }
-
-  protected resolveCounterpartyLabel(transfer: Transfer): string {
-    return this.isOutgoingTransfer(transfer)
-      ? `Favorecido: ${transfer.payee.name}`
-      : `Pagador: ${transfer.payer.name}`;
   }
 
   protected resolveDescription(transfer: Transfer): string {

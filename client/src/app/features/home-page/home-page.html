@@ -20,15 +20,6 @@
       </div>
 
       <div class="dashboard-hero__aside" aria-hidden="true">
-        <div class="dashboard-hero__meta">
-          @for (item of heroFactSkeletonItems; track item) {
-            <div class="dashboard-hero__fact">
-              <app-skeleton height="0.65rem" width="4.5rem" />
-              <app-skeleton height="0.95rem" width="11rem" />
-            </div>
-          }
-        </div>
-
         <div class="dashboard-hero__actions">
           <app-skeleton height="2.75rem" radius="var(--radius-pill)" width="100%" />
         </div>
@@ -40,47 +31,15 @@
       </div>
 
       <div class="dashboard-hero__aside">
-        <div class="dashboard-hero__meta" aria-label="Resumo do painel">
-          <div class="dashboard-hero__fact">
-            <span>Titular</span>
-            <strong>{{ userName() }}</strong>
-          </div>
-
-          <div class="dashboard-hero__fact">
-            <span>Leitura</span>
-            <strong>Atualizada agora</strong>
-          </div>
-        </div>
-
         <div class="dashboard-hero__actions">
           <a class="button button--primary" routerLink="/transfer/key">Transferir</a>
+          <a class="button button--secondary" routerLink="/transfer/scan">Pagar cobrança</a>
           <a class="button button--secondary" routerLink="/payment-request/create">
             Nova cobrança
           </a>
           <a class="button button--ghost" routerLink="/transfer">Abrir extrato</a>
         </div>
       </div>
-    }
-  </section>
-
-  <section
-    aria-label="Indicadores do painel"
-    class="dashboard-metrics"
-    [class.content-fade-in]="!shouldShowSkeleton()"
-  >
-    @if (shouldShowSkeleton()) {
-      @for (item of metricSkeletonItems; track item) {
-        <app-skeleton-metric-card />
-      }
-    } @else {
-      @for (metric of dashboardMetrics(); track metric.label) {
-        <app-metric-card
-          [helper]="metric.helper"
-          [label]="metric.label"
-          [tone]="metric.tone"
-          [value]="metric.value"
-        />
-      }
     }
   </section>
 
@@ -119,7 +78,7 @@
               <a class="ledger-row" [routerLink]="['/transfer', transfer.id]">
                 <div class="ledger-row__main">
                   <div class="ledger-row__headline">
-                    <strong>Transferência liquidada</strong>
+                    <strong>Transferência concluída</strong>
                   </div>
 
                   <span>{{ resolveTransferCounterparty(transfer) }}</span>

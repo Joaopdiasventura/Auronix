@@ -32,7 +32,7 @@ export class PaymentRequestDetailsPage {
   protected readonly availabilityLabel = computed(() => {
     if (this.canCreateTransfer()) return 'Cobrança disponível';
     if (this.isOwnPaymentRequest()) return 'Pronto para compartilhamento';
-    return 'Aguardando validação';
+    return 'Indisponível no momento';
   });
   protected readonly availabilityTone = computed<'info' | 'success' | 'warning'>(() => {
     if (this.canCreateTransfer()) return 'success';
@@ -50,9 +50,8 @@ export class PaymentRequestDetailsPage {
   protected readonly feedbackState = computed<PageFeedbackState | null>(() => {
     if (!this.isLoading() && !this.isAuthenticated()) {
       return {
-        description:
-          'O identificador da cobrança existe, mas a leitura completa depende de uma sessão autenticada.',
-        title: 'Entre para validar esta cobrança',
+        description: 'Entre na sua conta para consultar os detalhes e continuar.',
+        title: 'Entre para ver esta cobrança',
         tone: 'info',
       };
     }
@@ -79,8 +78,6 @@ export class PaymentRequestDetailsPage {
   protected readonly requesterName = computed(
     () => this.paymentRequest()?.account.name || 'Conta protegida',
   );
-  protected readonly requestMetaSkeletonLabelWidths = ['7rem', '6rem', '4.75rem', '8rem'];
-  protected readonly requestMetaSkeletonValueWidths = ['10rem', '12rem', '9rem', '10rem'];
   protected readonly shouldShowSkeleton = computed(
     () => this.isLoading() && this.paymentRequest() == null,
   );
@@ -120,7 +117,7 @@ export class PaymentRequestDetailsPage {
           return;
         }
 
-        this.errorMessage.set(httpErrorMessage(error, 'Não foi possível validar esta cobrança'));
+        this.errorMessage.set(httpErrorMessage(error, 'Não foi possível carregar esta cobrança'));
         this.isLoading.set(false);
       },
     });

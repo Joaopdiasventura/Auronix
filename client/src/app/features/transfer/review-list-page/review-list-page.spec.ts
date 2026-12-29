@@ -49,10 +49,10 @@ describe('TransferReviewListPage', () => {
     await createComponent();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.textContent).toContain('Solicitações em revisão');
+    expect(element.textContent).toContain('Aguardando sua confirmação');
     expect(element.textContent).toContain('Maria Example');
     expect(element.textContent).toContain('maria@example.test');
-    expect(element.textContent).toContain('Em revisão');
+    expect(element.textContent).toContain('Confirme esta transferência');
     expect(element.querySelector('a[href="/transfer/review/review-request-id"]')).not.toBeNull();
   });
 
@@ -60,7 +60,7 @@ describe('TransferReviewListPage', () => {
     transferService.findReviewRequests.mockReturnValue(of({ content: [], totalPages: 0 }));
     await createComponent();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nenhuma solicitação aguardando confirmação');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nenhuma confirmação pendente');
   });
 
   it('shows a recoverable error state', async () => {

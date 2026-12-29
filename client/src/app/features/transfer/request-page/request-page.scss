@@ -11,12 +11,27 @@
   margin: 0;
 }
 
+.request-status__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--panel-gap);
+  flex-wrap: wrap;
+}
+
+.request-status__heading > div,
+.request-status__message {
+  display: grid;
+  gap: var(--stack-sm);
+}
+
 .request-status h2 {
   font-size: clamp(2rem, 7vw, 3.5rem);
 }
 
 .request-status dl {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin: 1rem 0 0;
 }
@@ -35,4 +50,18 @@
 .request-status dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.request-status__message > strong {
+  font-size: 1.1rem;
+}
+
+.request-status__message > span:not(.readonly-field__label) {
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 600px) {
+  .request-status dl {
+    grid-template-columns: 1fr;
+  }
 }

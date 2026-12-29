@@ -1,6 +1,6 @@
 <section class="page-shell" [attr.aria-busy]="isLoading() ? 'true' : null">
-  <app-page-header kicker="Transferências" title="Conferir solicitação">
-    <a class="button button--ghost" pageHeaderActions routerLink="/transfer/review">Voltar às solicitações</a>
+  <app-page-header kicker="Transferências" title="Confirmar transferência">
+    <a class="button button--ghost" pageHeaderActions routerLink="/transfer/review">Voltar às transferências</a>
   </app-page-header>
 
   <app-transfer-review-tabs />
@@ -19,21 +19,25 @@
           <span class="section-kicker">Revise os dados antes de continuar</span>
           <h2 class="section-title" id="review-detail-title">Transferência para {{ currentRequest.recipientName || 'Conta protegida' }}</h2>
         </div>
-        <app-status-chip [label]="statusLabel()" [tone]="statusTone()" />
+        @if (statusPresentation(); as presentation) {
+          <span aria-live="polite">
+            <app-status-chip [label]="presentation.label" [tone]="presentation.tone" />
+          </span>
+        }
       </div>
 
       <dl class="review-detail__facts">
         <div>
-          <dt>Valor da transferência</dt>
+          <dt>Valor</dt>
           <dd>{{ formatAmount(currentRequest.amount) }}</dd>
         </div>
         <div>
-          <dt>Destinatário</dt>
+          <dt>Para</dt>
           <dd>{{ currentRequest.recipientName || 'Conta protegida' }}</dd>
           <small>{{ currentRequest.recipientEmail }}</small>
         </div>
         <div>
-          <dt>Solicitação criada</dt>
+          <dt>Data e hora</dt>
           <dd>{{ formatDate(currentRequest.createdAt) }}</dd>
         </div>
         <div>
@@ -43,18 +47,15 @@
       </dl>
 
       @if (isUnderReview()) {
-        <aside class="risk-notice" aria-labelledby="risk-notice-title">
+        <aside class="security-notice" aria-labelledby="security-notice-title">
           <span class="section-kicker">Atenção</span>
-          <h3 id="risk-notice-title">Precisamos confirmar que é você</h3>
-          <p>
-            Identificamos um sinal de risco nesta transferência e precisamos confirmar que é realmente você antes de prosseguir.
-            Confira o destinatário e o valor antes de confirmar. Se você não iniciou esta transferência, não autorize.
-          </p>
+          <h3 id="security-notice-title">Confirme se você iniciou esta transferência</h3>
+          <p>{{ statusPresentation()?.description }}</p>
         </aside>
 
         @if (!credentialsAvailable()) {
           <div class="review-help">
-            <p>Cadastre uma chave de acesso no perfil para continuar. Esta confirmação não pode ser ignorada nem substituída por outro método.</p>
+            <p>Cadastre uma chave de acesso no perfil para continuar. Será necessário confirmar com ela.</p>
             <a class="button button--secondary" routerLink="/profile">Gerenciar chaves de acesso</a>
           </div>
         }
@@ -69,13 +70,13 @@
           {{ isAuthorizing() ? 'Aguardando confirmação...' : 'Confirmar com chave de acesso' }}
         </button>
       } @else if (currentRequest.status === 'AUTHORIZED_FOR_SETTLEMENT') {
-        <p class="review-help" aria-live="polite">A confirmação foi recebida. O processamento assíncrono ainda vai validar saldo e concluir a transferência.</p>
+        <p class="review-help" aria-live="polite">{{ statusPresentation()?.description }}</p>
       } @else {
-        <p class="review-help">Esta solicitação não aguarda mais uma confirmação. O estado exibido acima reflete a atualização mais recente.</p>
+        <p class="review-help">{{ statusPresentation()?.description }}</p>
       }
     </section>
   } @else if (isLoading()) {
-    <section class="review-detail surface-card" aria-live="polite">Carregando os dados da solicitação…</section>
+    <section class="review-detail surface-card" aria-live="polite">Carregando os dados da transferência…</section>
   } @else if (errorMessage()) {
     <button class="button button--secondary" type="button" (click)="retry()">Tentar novamente</button>
   }

@@ -45,6 +45,22 @@ describe('QrDisplay', () => {
     );
   });
 
+  it('can hide an internal payment request value beside the QR', async () => {
+    const requestId = '550e8400-e29b-41d4-a716-446655440000';
+    fixture.componentRef.setInput('title', 'QR da cobrança');
+    fixture.componentRef.setInput('value', requestId);
+    fixture.componentRef.setInput('payload', `${origin}/transfer/key?paymentRequest=${requestId}`);
+    fixture.componentRef.setInput('showValue', false);
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(requestId);
+    expect(qrService.generatePngDataUrl).toHaveBeenCalledWith(
+      `${origin}/transfer/key?paymentRequest=${requestId}`,
+    );
+  });
+
   it('shows an error for an empty QR value', async () => {
     fixture.componentRef.setInput('title', 'QR da conta');
     fixture.componentRef.setInput('value', '');

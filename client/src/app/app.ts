@@ -20,6 +20,7 @@ import { ToastService } from './core/services/toast/toast.service';
 import { NotificationToast } from './shared/components/notification-toast/notification-toast';
 import { AppIcon } from './shared/components/ui/app-icon/app-icon';
 import { formatCurrency } from './shared/utils/format-currency';
+import { transferRequestStatusPresentation } from './shared/view-models/transfer-request-status';
 
 interface WorkspaceNavigationItem {
   ariaLabel: string;
@@ -52,7 +53,7 @@ const WORKSPACE_NAVIGATION: WorkspaceNavigationItem[] = [
     exact: false,
     icon: 'transfer',
     label: 'Transferências',
-    mobileLabel: 'Transfer.',
+    mobileLabel: 'Transferir',
     route: '/transfer',
   },
   {
@@ -96,7 +97,7 @@ export class App {
     const user = this.user();
     if (!user) return 'Sessão protegida';
 
-    return `Conta ${(this.authService.account()?.id || user.id).slice(0, 8).toUpperCase()}`;
+    return 'Conta principal';
   });
   protected readonly userInitials = computed(() => {
     const name = this.user()?.name;
@@ -155,30 +156,28 @@ export class App {
       return {
         id: event.id,
         title: 'Transferência concluída',
-        message: `Operação liquidada · ${amount}`,
+        message: `Valor enviado: ${amount}`,
         route: ['/transfer', event.data.transactionId],
         variant: 'success',
       };
     }
 
     if (event.type == NotificationEventType.TransferRequestUpdated) {
-      const descriptions: Record<typeof event.data.status, string> = {
-        PENDING_EVALUATION: 'Sua transferência está sendo avaliada.',
-        UNDER_REVIEW: 'Sua transferência está em análise.',
-        AUTHORIZED_FOR_SETTLEMENT: 'Sua confirmação foi recebida. A transferência está sendo processada.',
-        REJECTED: 'Sua transferência não foi concluída.',
-        COMPLETED: 'Sua transferência foi concluída.',
-        TECHNICAL_FAILURE: 'Não foi possível processar sua transferência.',
-      };
-      const completed = event.data.status == 'COMPLETED';
+      const presentation = transferRequestStatusPresentation(event.data.status);
+      if (!presentation) throw new Error('Unsupported transfer request status');
       return {
         id: event.id,
-        title: completed ? 'Transferência concluída' : 'Atualização da transferência',
-        message: descriptions[event.data.status],
+        title: presentation.label,
+        message: presentation.description,
         route: event.data.status === 'UNDER_REVIEW' || event.data.status === 'AUTHORIZED_FOR_SETTLEMENT'
           ? ['/transfer/review', event.data.requestId]
           : ['/transfer/request', event.data.requestId],
-        variant: completed ? 'success' : event.data.status == 'REJECTED' ? 'error' : 'info',
+        variant:
+          presentation.tone === 'success'
+            ? 'success'
+            : presentation.tone === 'danger'
+              ? 'error'
+              : 'info',
       };
     }
 

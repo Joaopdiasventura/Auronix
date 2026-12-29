@@ -103,7 +103,11 @@ describe('TransferDetailsPage', () => {
     const nativeElement = fixture.nativeElement as HTMLElement;
 
     expect(nativeElement.textContent).toContain('Transferência enviada');
-    expect(nativeElement.textContent).toContain('Concluída');
+    expect(nativeElement.textContent).toContain('Transferência concluída');
+    expect(nativeElement.textContent).toContain('De');
+    expect(nativeElement.textContent).toContain('Para');
+    expect(nativeElement.textContent).toContain('Data e hora');
+    expect(nativeElement.textContent).not.toContain('transfer-id');
   });
 
   it('renders the structural skeleton while the transfer is loading', async () => {
@@ -114,8 +118,7 @@ describe('TransferDetailsPage', () => {
 
     let nativeElement = fixture.nativeElement as HTMLElement;
 
-    expect(nativeElement.querySelector('app-skeleton-timeline')).not.toBeNull();
-    expect(nativeElement.querySelector('app-skeleton-readonly-grid')).not.toBeNull();
+    expect(nativeElement.querySelector('app-skeleton')).not.toBeNull();
     expect(nativeElement.querySelector('.page-shell')?.getAttribute('aria-busy')).toBe('true');
 
     transferResponse$.next(transferDetails);
@@ -126,7 +129,7 @@ describe('TransferDetailsPage', () => {
 
     nativeElement = fixture.nativeElement as HTMLElement;
 
-    expect(nativeElement.querySelector('app-skeleton-timeline')).toBeNull();
+    expect(nativeElement.querySelector('app-skeleton')).toBeNull();
     expect(nativeElement.querySelector('.page-shell')?.hasAttribute('aria-busy')).toBe(false);
     expect(nativeElement.textContent).toContain('Transferência enviada');
   });
@@ -157,7 +160,7 @@ describe('TransferDetailsPage', () => {
 
     expect(transferService.findById).toHaveBeenCalledTimes(2);
     expect(nativeElement.textContent).toContain('Transferência enviada');
-    expect(nativeElement.querySelector('app-skeleton-timeline')).toBeNull();
+    expect(nativeElement.querySelector('app-skeleton')).toBeNull();
     expect(nativeElement.querySelector('.page-shell')?.hasAttribute('aria-busy')).toBe(false);
   });
 

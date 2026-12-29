@@ -117,6 +117,8 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.app-root')).not.toBeNull();
+    expect(compiled.textContent).toContain('Conta principal');
+    expect(compiled.textContent).not.toContain('account-id');
   });
 
   it('starts and stops the notification stream from the auth state', async () => {
@@ -153,9 +155,35 @@ describe('App', () => {
     expect(toastService.show).toHaveBeenCalledWith({
       id: '42',
       title: 'Transferência concluída',
-      message: `Operação liquidada · ${formatCurrency(5000)}`,
+      message: `Valor enviado: ${formatCurrency(5000)}`,
       route: ['/transfer', 'transfer-id'],
       variant: 'success',
+    });
+  });
+
+  it('uses the shared transfer status presentation in notifications', async () => {
+    authService.data.set(createUser());
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    notifications$.next({
+      id: 'review-update',
+      type: NotificationEventType.TransferRequestUpdated,
+      data: {
+        requestId: 'request-id',
+        status: 'UNDER_REVIEW',
+        updatedAt: '2026-03-29T10:01:00.000Z',
+        type: NotificationEventType.TransferRequestUpdated,
+      },
+    });
+    await fixture.whenStable();
+
+    expect(toastService.show).toHaveBeenCalledWith({
+      id: 'review-update',
+      title: 'Confirme esta transferência',
+      message: 'Confira o valor e o destinatário. Se você iniciou esta transferência, confirme para continuar.',
+      route: ['/transfer/review', 'request-id'],
+      variant: 'info',
     });
   });
 

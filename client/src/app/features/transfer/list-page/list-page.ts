@@ -6,12 +6,9 @@ import { AuthService } from '../../../core/services/auth/auth.service';
 import { NotificationService } from '../../../core/services/notification/notification.service';
 import { TransferService } from '../../../core/services/transfer/transfer.service';
 import { EmptyState } from '../../../shared/components/ui/empty-state/empty-state';
-import { MetricCard } from '../../../shared/components/ui/metric-card/metric-card';
 import { PageHeader } from '../../../shared/components/ui/page-header/page-header';
 import { Skeleton } from '../../../shared/components/ui/skeleton/skeleton';
 import { SkeletonListRow } from '../../../shared/components/ui/skeleton/skeleton-list-row';
-import { SkeletonMetricCard } from '../../../shared/components/ui/skeleton/skeleton-metric-card';
-import { DashboardMetric } from '../../../shared/view-models/ui';
 import { formatCurrency } from '../../../shared/utils/format-currency';
 import { formatDateTime } from '../../../shared/utils/format-date-time';
 import { httpErrorMessage } from '../../../shared/utils/http-error-message';
@@ -21,12 +18,10 @@ import { TransferReviewTabs } from '../review-tabs/review-tabs';
   selector: 'app-transfer-list-page',
   imports: [
     EmptyState,
-    MetricCard,
     PageHeader,
     RouterLink,
     Skeleton,
     SkeletonListRow,
-    SkeletonMetricCard,
     TransferReviewTabs,
   ],
   templateUrl: './list-page.html',
@@ -52,33 +47,6 @@ export class TransferListPage {
     { length: this.pageSize },
     (_, index) => index,
   );
-  protected readonly metricSkeletonItems = [0, 1, 2, 3];
-  protected readonly pageMetrics = computed<DashboardMetric[]>(() => [
-    {
-      helper: 'Janela atual do extrato.',
-      label: 'Página',
-      tone: 'info',
-      value: String(this.page() + 1).padStart(2, '0'),
-    },
-    {
-      helper: 'Itens exibidos por consulta.',
-      label: 'Capacidade',
-      tone: 'neutral',
-      value: String(this.pageSize).padStart(2, '0'),
-    },
-    {
-      helper: 'Navegação para movimentos mais recentes.',
-      label: 'Anterior',
-      tone: this.hasPreviousPage() ? 'info' : 'neutral',
-      value: this.hasPreviousPage() ? 'Disponível' : 'Início',
-    },
-    {
-      helper: 'Continuidade do extrato após esta página.',
-      label: 'Próxima',
-      tone: this.hasNextPage() ? 'info' : 'neutral',
-      value: this.hasNextPage() ? 'Disponível' : 'Fim',
-    },
-  ]);
   protected readonly shouldShowSkeleton = computed(
     () => this.isLoading() && this.transfers().length == 0,
   );

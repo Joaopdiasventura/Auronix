@@ -81,7 +81,7 @@ export class TransferCreatePage {
       return {
         description: this.isPaymentRequestMode()
           ? 'Esta cobrança pertence à sua conta. Compartilhe o link com quem vai realizar a transferência.'
-          : 'O e-mail informado pertence à sua conta. Use outra chave para continuar.',
+          : 'O e-mail informado pertence à sua conta. Escolha outro destinatário para continuar.',
         title: this.isPaymentRequestMode()
           ? 'Cobrança indisponível para a própria conta'
           : 'Transferência indisponível para a própria conta',
@@ -105,8 +105,8 @@ export class TransferCreatePage {
     if (this.isPaymentRequestMode()) return this.paymentRequest() !== null;
     return false;
   });
-  protected readonly emailSnapshotSkeletonLabelWidths = ['8rem', '8rem', '8rem'];
-  protected readonly emailSnapshotSkeletonValueWidths = ['12rem', '11rem', '10rem'];
+  protected readonly emailSnapshotSkeletonLabelWidths = ['8rem', '5rem'];
+  protected readonly emailSnapshotSkeletonValueWidths = ['12rem', '11rem'];
   protected readonly isEmailMode = computed(() => this.mode() == 'email');
   protected readonly isPaymentRequestMode = computed(() => this.mode() == 'paymentRequest');
   protected readonly isOwnTarget = computed(() => {
@@ -118,37 +118,29 @@ export class TransferCreatePage {
     return this.paymentRequest()?.account.id == this.authService.account()?.id;
   });
   protected readonly pageTitle = computed(() =>
-    this.isPaymentRequestMode() ? 'Autorização de transferência' : 'Nova transferência',
+    this.isPaymentRequestMode() ? 'Pagar cobrança' : 'Nova transferência',
   );
   protected readonly payeeName = computed(
     () => this.paymentRequest()?.account.name || this.payeeEmail() || 'Conta protegida',
   );
-  protected readonly paymentRequestSnapshotSkeletonLabelWidths = ['10rem', '8rem', '8rem', '8rem'];
+  protected readonly paymentRequestSnapshotSkeletonLabelWidths = ['5rem', '4rem'];
   protected readonly paymentRequestSnapshotSkeletonValueWidths = [
-    '12rem',
-    '11rem',
     '11rem',
     '10rem',
   ];
-  protected readonly recipientIdentifier = computed(() =>
-    this.isPaymentRequestMode() ? this.paymentRequestId() : this.payeeEmail(),
-  );
-  protected readonly recipientIdentifierLabel = computed(() =>
-    this.isPaymentRequestMode() ? 'Cobrança associada' : 'E-mail da conta',
-  );
   protected readonly shouldShowSkeleton = computed(
     () => this.isLoading() && !this.hasResolvedTarget(),
   );
   protected readonly transferStepTitle = computed(() =>
-    this.isPaymentRequestMode() ? 'Revisar e concluir' : 'Informar valor e concluir',
+    this.isPaymentRequestMode() ? 'Confira o valor e o destinatário' : 'Informe o valor',
   );
   protected readonly submitLabel = computed(() =>
     this.isSubmitting()
       ? this.isPaymentRequestMode()
-        ? 'Confirmando transferência...'
+        ? 'Confirmando pagamento...'
         : 'Criando transferência...'
       : this.isPaymentRequestMode()
-        ? 'Confirmar transferência'
+        ? 'Pagar cobrança'
         : 'Criar transferência',
   );
 
@@ -165,7 +157,7 @@ export class TransferCreatePage {
 
     const payeeId = this.resolvePayeeId();
     if (!payeeId) {
-      this.formErrorMessage.set('Não foi possível identificar o favorecido desta transferência');
+      this.formErrorMessage.set('Não foi possível localizar o destinatário desta transferência');
       return;
     }
 
@@ -214,14 +206,14 @@ export class TransferCreatePage {
 
     if (email && paymentRequestId) {
       this.mode.set(null);
-      this.pageErrorMessage.set('Informe apenas uma chave de transferência por vez');
+      this.pageErrorMessage.set('Informe um e-mail ou link de cobrança por vez');
       this.isLoading.set(false);
       return;
     }
 
     if (!email && !paymentRequestId) {
       this.mode.set(null);
-      this.pageErrorMessage.set('Informe uma chave de transferência para iniciar');
+      this.pageErrorMessage.set('Informe um e-mail ou link de cobrança para continuar');
       this.isLoading.set(false);
       return;
     }
@@ -242,7 +234,7 @@ export class TransferCreatePage {
 
     const resolution = resolveTransferKey(paymentRequestId);
     if (resolution.kind != 'paymentRequest') {
-      this.pageErrorMessage.set('Digite um identificador de cobrança válido');
+      this.pageErrorMessage.set('Digite um link de cobrança válido');
       this.isLoading.set(false);
       return;
     }
@@ -299,7 +291,7 @@ export class TransferCreatePage {
         if (routeStateRequestId != this.routeStateRequestId) return;
 
         if (!paymentRequest.account?.id) {
-          this.pageErrorMessage.set('Não foi possível identificar o favorecido desta cobrança');
+          this.pageErrorMessage.set('Não foi possível localizar o destinatário desta cobrança');
           this.isLoading.set(false);
           return;
         }

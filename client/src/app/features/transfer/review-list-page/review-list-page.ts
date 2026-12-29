@@ -12,6 +12,10 @@ import { httpErrorMessage } from '../../../shared/utils/http-error-message';
 import { TransferRequest } from '../../../core/models/transfer';
 import { TransferReviewTabs } from '../review-tabs/review-tabs';
 import { StatusChip } from '../../../shared/components/ui/status-chip/status-chip';
+import {
+  TransferRequestStatusPresentation,
+  transferRequestStatusPresentation,
+} from '../../../shared/view-models/transfer-request-status';
 
 @Component({
   selector: 'app-transfer-review-list-page',
@@ -49,6 +53,10 @@ export class TransferReviewListPage {
 
   protected formatDate(value: string): string {
     return formatDateTime(value);
+  }
+
+  protected statusPresentation(request: TransferRequest): TransferRequestStatusPresentation | null {
+    return transferRequestStatusPresentation(request.status);
   }
 
   public goToNextPage(): void {

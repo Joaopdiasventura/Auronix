@@ -131,7 +131,7 @@ describe('TransferCreatePage', () => {
     expect(nativeElement.querySelectorAll('.authorization-form__field-skeleton')).toHaveLength(2);
     expect(
       nativeElement.querySelectorAll('app-skeleton-readonly-grid .readonly-field'),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
     expect(nativeElement.querySelector('#value')).toBeNull();
 
     payeeResponse$.next('payee-account-id');
@@ -169,7 +169,7 @@ describe('TransferCreatePage', () => {
     expect(nativeElement.querySelectorAll('.authorization-form__field-skeleton')).toHaveLength(1);
     expect(
       nativeElement.querySelectorAll('app-skeleton-readonly-grid .readonly-field'),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
     expect(nativeElement.querySelector('#value')).toBeNull();
 
     paymentRequestResponse$.next({
@@ -192,7 +192,7 @@ describe('TransferCreatePage', () => {
 
     expect(nativeElement.querySelector('.page-shell')?.hasAttribute('aria-busy')).toBe(false);
     expect(nativeElement.querySelector('.authorization-form__field-skeleton')).toBeNull();
-    expect(nativeElement.textContent).toContain(paymentRequestId);
+    expect(nativeElement.textContent).not.toContain(paymentRequestId);
   });
 
   it('renders the locked payment request data', async () => {
@@ -203,10 +203,11 @@ describe('TransferCreatePage', () => {
       (element) => element.textContent?.trim(),
     );
 
-    expect(nativeElement.textContent).toContain(paymentRequestId);
+    expect(nativeElement.textContent).not.toContain(paymentRequestId);
     expect(nativeElement.textContent).toContain('Maria');
+    expect(nativeElement.textContent).toContain('R$');
     expect(nativeElement.querySelector('#value')).toBeNull();
-    expect(readOnlyValues).toContain(paymentRequestId);
+    expect(readOnlyValues).not.toContain(paymentRequestId);
   });
 
   it('creates the transfer using the bound payment request', async () => {
@@ -277,7 +278,7 @@ describe('TransferCreatePage', () => {
     });
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Informe apenas uma chave de transferência por vez',
+      'Informe um e-mail ou link de cobrança por vez',
     );
   });
 

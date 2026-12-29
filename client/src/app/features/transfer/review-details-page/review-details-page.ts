@@ -14,6 +14,7 @@ import { StatusChip } from '../../../shared/components/ui/status-chip/status-chi
 import { formatCurrency } from '../../../shared/utils/format-currency';
 import { formatDateTime } from '../../../shared/utils/format-date-time';
 import { httpErrorMessage } from '../../../shared/utils/http-error-message';
+import { transferRequestStatusPresentation } from '../../../shared/view-models/transfer-request-status';
 import { TransferReviewTabs } from '../review-tabs/review-tabs';
 
 @Component({
@@ -37,26 +38,9 @@ export class TransferReviewDetailsPage {
   protected readonly isAuthorizing = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly actionMessage = signal<string | null>(null);
-  protected readonly statusTone = computed(() => {
-    switch (this.request()?.status) {
-      case 'COMPLETED': return 'success';
-      case 'REJECTED':
-      case 'TECHNICAL_FAILURE': return 'danger';
-      case 'UNDER_REVIEW': return 'warning';
-      default: return 'info';
-    }
-  });
-  protected readonly statusLabel = computed(() => {
-    switch (this.request()?.status) {
-      case 'PENDING_EVALUATION': return 'Em avaliação';
-      case 'UNDER_REVIEW': return 'Em revisão';
-      case 'AUTHORIZED_FOR_SETTLEMENT': return 'Autorizada · processamento';
-      case 'REJECTED': return 'Não concluída';
-      case 'COMPLETED': return 'Concluída';
-      case 'TECHNICAL_FAILURE': return 'Falha no processamento';
-      default: return 'Carregando';
-    }
-  });
+  protected readonly statusPresentation = computed(() =>
+    transferRequestStatusPresentation(this.request()?.status),
+  );
   protected readonly isUnderReview = computed(() => this.request()?.status === 'UNDER_REVIEW');
 
   public constructor() {
@@ -91,12 +75,12 @@ export class TransferReviewDetailsPage {
 
     if (!this.webAuthnBrowser.supportsWebAuthn()) {
       this.errorMessage.set(
-        'Este navegador precisa oferecer WebAuthn e estar em um contexto seguro (HTTPS ou localhost) para confirmar a transferência.',
+        'Este navegador não consegue abrir a confirmação de segurança. Tente em outro navegador ou dispositivo.',
       );
       return;
     }
     if (!this.credentialsAvailable()) {
-      this.errorMessage.set('Cadastre uma chave de acesso no perfil antes de continuar. Não há outra forma de confirmar esta solicitação.');
+      this.errorMessage.set('Cadastre uma chave de acesso no perfil antes de continuar.');
       return;
     }
 
@@ -105,15 +89,18 @@ export class TransferReviewDetailsPage {
       const options = await firstValueFrom(this.webAuthnService.authenticationOptions(this.requestId));
       const credential = await this.webAuthnBrowser.getCredential(options);
       await firstValueFrom(this.webAuthnService.verifyTransfer(this.requestId, options.challengeId, credential));
-      this.actionMessage.set('Confirmação concluída. A transferência está sendo processada.');
+      this.actionMessage.set(
+        transferRequestStatusPresentation('AUTHORIZED_FOR_SETTLEMENT')?.description ??
+          'Recebemos sua confirmação e estamos concluindo a transferência.',
+      );
       this.loadRequest(false);
     } catch (error: unknown) {
       if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
-        this.errorMessage.set('A confirmação foi cancelada ou nenhuma chave de acesso ficou disponível. A solicitação continua em revisão.');
+        this.errorMessage.set('A confirmação foi cancelada ou nenhuma chave de acesso ficou disponível. A transferência continua em revisão.');
       } else if (error instanceof HttpErrorResponse && error.status === 409) {
-        this.errorMessage.set('Esta confirmação expirou ou a solicitação mudou de estado. Atualize os dados e tente novamente.');
+        this.errorMessage.set('Esta confirmação expirou ou a transferência mudou de estado. Atualize os dados e tente novamente.');
       } else {
-        this.errorMessage.set(httpErrorMessage(error, 'Não foi possível confirmar a transferência. A solicitação permanece bloqueada.'));
+        this.errorMessage.set(httpErrorMessage(error, 'Não foi possível confirmar a transferência. Atualize os dados e tente novamente.'));
       }
     } finally {
       this.isAuthorizing.set(false);
@@ -123,7 +110,7 @@ export class TransferReviewDetailsPage {
   private loadRequest(showLoading = true): void {
     this.errorMessage.set(null);
     if (!this.requestId) {
-      this.errorMessage.set('Solicitação não encontrada.');
+      this.errorMessage.set('Transferência não encontrada.');
       this.isLoading.set(false);
       return;
     }
@@ -134,7 +121,7 @@ export class TransferReviewDetailsPage {
         this.isLoading.set(false);
       },
       error: ({ error }) => {
-        this.errorMessage.set(httpErrorMessage(error, 'Não foi possível carregar esta solicitação.'));
+        this.errorMessage.set(httpErrorMessage(error, 'Não foi possível carregar esta transferência.'));
         this.isLoading.set(false);
       },
     });

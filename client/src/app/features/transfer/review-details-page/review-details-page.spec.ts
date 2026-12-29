@@ -59,13 +59,16 @@ describe('TransferReviewDetailsPage', () => {
     browserService.supportsWebAuthn.mockReturnValue(true);
   });
 
-  it('shows the amount, recipient, and risk warning without exposing model signals', async () => {
+  it('shows the amount, recipient, and customer confirmation guidance', async () => {
     await createComponent();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('R$');
     expect(element.textContent).toContain('Maria Example');
-    expect(element.textContent).toContain('Se você não iniciou esta transferência, não autorize.');
+    expect(element.textContent).not.toContain(reviewRequest.id);
+    expect(element.textContent).toContain('Confirme se você iniciou esta transferência');
+    expect(element.textContent).toContain('Confira o valor e o destinatário.');
+    expect(element.textContent).not.toContain('sinal de risco');
     expect(element.textContent).not.toContain('fraudScore');
     expect(element.textContent).not.toContain('REVIEW_THRESHOLD_EXCEEDED');
   });
@@ -85,7 +88,7 @@ describe('TransferReviewDetailsPage', () => {
 
     expect(webAuthnService.authenticationOptions).toHaveBeenCalledWith(reviewRequest.id);
     expect(webAuthnService.verifyTransfer).toHaveBeenCalledWith(reviewRequest.id, 'challenge-id', { id: 'credential-id' });
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('A transferência está sendo processada');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Recebemos sua confirmação');
   });
 
   it('shows unsupported-browser help and refreshes on a matching status event', async () => {
@@ -101,7 +104,7 @@ describe('TransferReviewDetailsPage', () => {
     button?.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('WebAuthn e estar em um contexto seguro');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('não consegue abrir a confirmação de segurança');
     expect(webAuthnService.authenticationOptions).not.toHaveBeenCalled();
 
     notificationEvents$.next({
@@ -112,7 +115,7 @@ describe('TransferReviewDetailsPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(transferService.findRequest).toHaveBeenCalledTimes(2);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Autorizada · processamento');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Confirmação recebida');
   });
 
   it('keeps a canceled browser ceremony in review', async () => {
@@ -127,7 +130,7 @@ describe('TransferReviewDetailsPage', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('A confirmação foi cancelada');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Em revisão');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Confirme esta transferência');
     expect(webAuthnService.verifyTransfer).not.toHaveBeenCalled();
   });
 });

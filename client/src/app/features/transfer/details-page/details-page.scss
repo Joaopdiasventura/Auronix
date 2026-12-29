@@ -9,11 +9,11 @@
 }
 
 .details-layout {
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 23rem);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 56rem;
 }
 
-.details-summary,
-.details-meta {
+.details-summary {
   display: grid;
   align-content: start;
   gap: var(--panel-gap);
@@ -42,73 +42,8 @@
   gap: var(--panel-gap);
 }
 
-.details-note {
-  display: grid;
-  gap: var(--stack-sm);
-  padding: 0.125rem 0 0.125rem 1rem;
-  border-left: 2px solid var(--color-brand);
-}
-
-.details-note strong {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.details-note .section-kicker {
-  color: var(--color-brand);
-}
-
-.details-note span {
-  color: var(--color-text-muted);
-  line-height: 1.55;
-}
-
-.timeline {
-  display: grid;
-  gap: 0;
-}
-
-.timeline__item {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--stack-md);
-  align-items: start;
-  padding: 0.125rem 0 0.875rem;
-}
-
-.timeline__dot {
-  width: 0.875rem;
-  height: 0.875rem;
-  margin-top: 0.25rem;
-  border-radius: 50%;
-  background: var(--color-stroke-strong);
-}
-
-.timeline__item--current .timeline__dot {
-  background: var(--color-brand);
-}
-
-.timeline__content {
-  display: grid;
-  gap: var(--stack-xs);
-  padding-bottom: 0.125rem;
-  border-bottom: 1px solid var(--color-stroke);
-}
-
-.timeline__content strong {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.timeline__content span,
-.timeline__content p {
-  color: var(--color-text-muted);
-  line-height: 1.5;
-}
-
-.timeline__content p {
-  margin: 0;
+.details-summary__date {
+  padding-top: 1rem;
 }
 
 @media (min-width: 961px) {
@@ -117,26 +52,8 @@
     align-items: start;
   }
 
-  .details-summary,
-  .details-meta {
-    padding: 1.5rem;
-  }
-
   .details-summary {
-    min-height: 20rem;
-  }
-
-  .details-meta .readonly-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .details-meta .readonly-grid > .readonly-field:nth-child(2) {
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--color-stroke);
-  }
-
-  .timeline {
-    padding-top: 0.25rem;
+    padding: 1.5rem;
   }
 }
 

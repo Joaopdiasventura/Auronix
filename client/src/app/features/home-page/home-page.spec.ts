@@ -115,7 +115,9 @@ describe('HomePage', () => {
     const nativeElement = fixture.nativeElement as HTMLElement;
 
     expect(nativeElement.textContent).toContain('Olá, Joao');
-    expect(nativeElement.textContent).toContain('Transferência liquidada');
+    expect(nativeElement.textContent).toContain('Transferência concluída');
+    expect(nativeElement.textContent).toContain('Pagar cobrança');
+    expect(nativeElement.querySelector('.dashboard-metrics')).toBeNull();
     expect(nativeElement.querySelector('.dashboard-ledger')).not.toBeNull();
   });
 
@@ -127,10 +129,9 @@ describe('HomePage', () => {
 
     let nativeElement = fixture.nativeElement as HTMLElement;
 
-    expect(nativeElement.querySelector('app-skeleton-metric-card')).not.toBeNull();
     expect(nativeElement.querySelector('app-skeleton-list-row')).not.toBeNull();
     expect(nativeElement.querySelector('.page-shell')?.getAttribute('aria-busy')).toBe('true');
-    expect(nativeElement.textContent).not.toContain('Transferência liquidada');
+    expect(nativeElement.textContent).not.toContain('Transferência concluída');
 
     dashboardResponse$.next({ content: dashboardTransfers });
     dashboardResponse$.complete();
@@ -140,9 +141,8 @@ describe('HomePage', () => {
 
     nativeElement = fixture.nativeElement as HTMLElement;
 
-    expect(nativeElement.querySelector('app-skeleton-metric-card')).toBeNull();
     expect(nativeElement.querySelector('.page-shell')?.hasAttribute('aria-busy')).toBe(false);
-    expect(nativeElement.textContent).toContain('Transferência liquidada');
+    expect(nativeElement.textContent).toContain('Transferência concluída');
   });
 
   it('keeps the rendered content visible during background refreshes', async () => {
@@ -163,8 +163,7 @@ describe('HomePage', () => {
     const nativeElement = fixture.nativeElement as HTMLElement;
 
     expect(transferService.findMany).toHaveBeenCalledTimes(2);
-    expect(nativeElement.textContent).toContain('Transferência liquidada');
-    expect(nativeElement.querySelector('app-skeleton-metric-card')).toBeNull();
+    expect(nativeElement.textContent).toContain('Transferência concluída');
     expect(nativeElement.querySelector('.page-shell')?.hasAttribute('aria-busy')).toBe(false);
   });
 });

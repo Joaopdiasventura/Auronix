@@ -115,7 +115,7 @@ export class PaymentRequestCreatePage {
     try {
       await navigator.share({
         title: 'Cobrança Auronix',
-        text: 'Use este link para validar a cobrança.',
+        text: 'Use este link para consultar e pagar a cobrança.',
         url: this.shareUrl(),
       });
       this.shareMessage.set('Link compartilhado com sucesso');

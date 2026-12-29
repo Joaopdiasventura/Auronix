@@ -1,11 +1,9 @@
 <section class="page-shell">
   <app-page-header
     kicker="Transferências"
-    title="Scanner de QR"
+    title="Pagar cobrança"
   >
-    <a class="button button--ghost" pageHeaderActions routerLink="/transfer/key">
-      Voltar à chave
-    </a>
+    <a class="button button--ghost" pageHeaderActions routerLink="/transfer/key">Voltar</a>
   </app-page-header>
 
   @if (errorMessage()) {
@@ -17,17 +15,17 @@
   <section class="transfer-scan-layout">
     <app-qr-scanner
       description="Aponte para um QR de conta ou cobrança."
-      title="Ler QR com a câmera"
+      title="Ler QR code com a câmera"
       (closeRequested)="closeScanner()"
       (scanned)="handleScannedKey($event)"
     />
 
     <aside class="transfer-scan-summary surface-card">
-      <span class="section-kicker">Manual</span>
-      <h2 class="section-title">Digite a chave</h2>
+      <span class="section-kicker">Outra opção</span>
+      <h2 class="section-title">Use um link de cobrança</h2>
 
       <a class="button button--secondary button--block" routerLink="/transfer/key">
-        Digitar chave manualmente
+        Informar e-mail ou link
       </a>
     </aside>
   </section>

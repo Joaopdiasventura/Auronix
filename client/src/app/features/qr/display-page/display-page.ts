@@ -30,12 +30,13 @@ export class QrDisplayPage {
     this.mode() == 'email' ? '/profile' : `/payment-request/${this.qrValue()}`,
   );
   protected readonly downloadFileName = computed(() => {
+    if (this.mode() == 'paymentRequest') return 'auronix-cobranca';
     const qrEntry = this.qrEntry();
     return qrEntry ? this.qrService.buildDownloadFileName(qrEntry) : 'auronix-qr';
   });
   protected readonly helperCopy = computed(() =>
     this.mode() == 'paymentRequest'
-      ? 'Apresente este QR para abrir a cobrança.'
+      ? 'Apresente este QR para abrir os detalhes da cobrança.'
       : 'Apresente este QR para receber por e-mail.',
   );
   protected readonly pageTitle = computed(() =>
@@ -47,7 +48,7 @@ export class QrDisplayPage {
   });
   protected readonly qrDescription = computed(() =>
     this.mode() == 'paymentRequest'
-      ? 'Este QR code abre diretamente a cobrança atual no fluxo de transferência.'
+      ? 'Este QR code abre os detalhes da cobrança para que ela possa ser paga.'
       : 'Este QR code abre o fluxo de transferência com o e-mail atual da conta.',
   );
   protected readonly qrKicker = computed(() =>
@@ -55,9 +56,6 @@ export class QrDisplayPage {
   );
   protected readonly qrTitle = computed(() =>
     this.mode() == 'paymentRequest' ? 'QR code da cobrança' : 'QR code do e-mail',
-  );
-  protected readonly valueLabel = computed(() =>
-    this.mode() == 'paymentRequest' ? 'Identificador da cobrança' : 'E-mail da conta',
   );
   private readonly qrEntry = computed<TransferQrEntry | null>(() => {
     if (this.mode() == 'paymentRequest') {
@@ -115,7 +113,7 @@ export class QrDisplayPage {
 
     const resolution = resolveTransferKey(paymentRequest);
     if (resolution.kind != 'paymentRequest') {
-      this.errorMessage.set('Digite um identificador de cobrança válido para gerar o QR code');
+      this.errorMessage.set('Não foi possível localizar esta cobrança para gerar o QR code');
       return;
     }
 

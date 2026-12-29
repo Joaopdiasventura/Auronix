@@ -35,7 +35,7 @@ type BarcodeDetectorConstructorLike = new (
 })
 export class QrScanner implements AfterViewInit, OnDestroy {
   public readonly description = input<string | null>(
-    'Aponte a câmera para um QR code com e-mail ou identificador de cobrança.',
+    'Aponte a câmera para um QR code de conta ou cobrança.',
   );
   public readonly title = input('Leitor de QR code');
 
@@ -77,7 +77,7 @@ export class QrScanner implements AfterViewInit, OnDestroy {
   private async startScanner(): Promise<void> {
     if (!this.isSupported()) {
       this.errorMessage.set(
-        'Leitura por câmera indisponível neste navegador. Digite a chave manualmente.',
+        'Leitura por câmera indisponível neste navegador. Informe um e-mail ou link de cobrança.',
       );
       return;
     }

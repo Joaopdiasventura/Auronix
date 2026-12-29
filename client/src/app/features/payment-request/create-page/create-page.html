@@ -55,65 +55,42 @@
           }
           <a
             class="button button--secondary"
+            routerLink="/qr"
+            [queryParams]="{ paymentRequest: createdPaymentRequest()!.id }"
+          >
+            Mostrar QR code
+          </a>
+          <a
+            class="button button--ghost"
             [routerLink]="['/payment-request', createdPaymentRequest()!.id]"
           >
-            Ver cobrança
+            Ver detalhes
           </a>
           <button class="button button--ghost" type="button" (click)="reset()">
             Nova cobrança
           </button>
         </div>
+
+        @if (shareMessage()) {
+          <div class="alert" aria-live="polite">
+            <p>{{ shareMessage() }}</p>
+          </div>
+        }
       </article>
 
       <div class="request-created__side">
         <article class="share-card surface-card">
           <div class="share-card__header">
             <span class="section-kicker">Compartilhamento</span>
-            <h2 class="section-title">Link da cobrança</h2>
+            <h2 class="section-title">Envie para quem vai pagar</h2>
+            <p class="section-copy">O link abre os detalhes e permite pagar esta cobrança.</p>
           </div>
-
-          <div class="readonly-grid share-card__summary">
-            <div class="readonly-field">
-              <span class="readonly-field__label">Valor</span>
-              <strong class="readonly-field__value">{{ formattedValue() }}</strong>
-            </div>
-            <div class="readonly-field">
-              <span class="readonly-field__label">Identificador</span>
-              <strong class="readonly-field__value">{{ createdPaymentRequest()!.id }}</strong>
-            </div>
-          </div>
-
-          <label class="share-field" for="share-url">
-            <span class="readonly-field__label">Link da cobrança</span>
-            <input id="share-url" class="share-input" [value]="shareUrl()" readonly />
-          </label>
-
-          @if (shareMessage()) {
-            <div class="alert" aria-live="polite">
-              <p>{{ shareMessage() }}</p>
-            </div>
-          }
-
         </article>
 
         <article class="request-qr-card surface-card">
           <span class="section-kicker">QR da cobrança</span>
-          <h2 class="section-title">QR para pagamento</h2>
-
-          <div class="readonly-grid">
-            <div class="readonly-field">
-              <span class="readonly-field__label">Identificador</span>
-              <strong class="readonly-field__value">{{ createdPaymentRequest()!.id }}</strong>
-            </div>
-          </div>
-
-          <a
-            class="button button--secondary button--block"
-            routerLink="/qr"
-            [queryParams]="{ paymentRequest: createdPaymentRequest()!.id }"
-          >
-            Abrir QR da cobrança
-          </a>
+          <h2 class="section-title">Receba presencialmente</h2>
+          <p class="section-copy">Mostre o QR code para a pessoa abrir e pagar a cobrança.</p>
         </article>
       </div>
     </section>

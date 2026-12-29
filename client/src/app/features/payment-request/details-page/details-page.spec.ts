@@ -82,7 +82,7 @@ describe('PaymentRequestDetailsPage', () => {
     await createComponent();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Entre para validar esta cobrança',
+      'Entre para ver esta cobrança',
     );
   });
 
@@ -122,5 +122,6 @@ describe('PaymentRequestDetailsPage', () => {
 
     expect(nativeElement.textContent).toContain('Maria');
     expect(nativeElement.textContent).toContain('Pagar cobrança');
+    expect(nativeElement.textContent).not.toContain('request-id');
   });
 });

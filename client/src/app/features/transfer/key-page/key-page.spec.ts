@@ -89,7 +89,7 @@ describe('TransferKeyPage', () => {
     fixture.detectChanges();
 
     expect(nativeElement.textContent).toContain(
-      'Digite um link, e-mail ou identificador de cobrança válido',
+      'Digite um e-mail ou link de cobrança válido',
     );
     expect(router.navigate).not.toHaveBeenCalled();
   });
@@ -145,7 +145,7 @@ describe('TransferKeyPage', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Digite um identificador de cobrança válido',
+      'Digite um link de cobrança válido',
     );
     expect(router.navigate).not.toHaveBeenCalled();
   });

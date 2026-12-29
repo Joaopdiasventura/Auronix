@@ -1,7 +1,7 @@
 <section class="page-shell" [attr.aria-busy]="shouldShowSkeleton() ? 'true' : null">
   <app-page-header
     kicker="Transferências"
-    title="Detalhe da transferência"
+    title="Comprovante da transferência"
   >
     <a class="button button--ghost" pageHeaderActions routerLink="/transfer">Voltar ao extrato</a>
   </app-page-header>
@@ -25,39 +25,20 @@
             <app-skeleton height="1.6rem" radius="var(--radius-pill)" width="6rem" />
           </div>
 
-          <app-skeleton height="0.9rem" width="100%" />
-          <app-skeleton height="0.9rem" width="78%" />
-
           <div class="counterparty-grid">
             <div class="readonly-field">
-              <app-skeleton height="0.65rem" width="7rem" />
+              <app-skeleton height="0.65rem" width="3rem" />
               <app-skeleton height="0.95rem" width="9rem" />
             </div>
 
             <div class="readonly-field">
-              <app-skeleton height="0.65rem" width="8rem" />
+              <app-skeleton height="0.65rem" width="3rem" />
               <app-skeleton height="0.95rem" width="9rem" />
             </div>
           </div>
-
-          <div class="details-note">
-            <app-skeleton height="0.72rem" width="6rem" />
-            <app-skeleton height="0.95rem" width="9rem" />
-            <app-skeleton height="0.85rem" width="100%" />
-            <app-skeleton height="0.85rem" width="72%" />
-          </div>
-        </article>
-
-        <article class="details-meta surface-card" aria-hidden="true">
-          <app-skeleton-readonly-grid
-            [fields]="3"
-            [labelWidths]="transferMetaSkeletonLabelWidths"
-            [valueWidths]="transferMetaSkeletonValueWidths"
-          />
-
-          <div class="timeline">
-            <app-skeleton height="0.72rem" width="7rem" />
-            <app-skeleton-timeline [steps]="2" />
+          <div class="readonly-field">
+            <app-skeleton height="0.65rem" width="6rem" />
+            <app-skeleton height="0.95rem" width="13rem" />
           </div>
         </article>
       } @else if (transfer(); as currentTransfer) {
@@ -68,64 +49,25 @@
               <h2 class="details-summary__amount">{{ amountLabel() }}</h2>
             </div>
 
-            <span class="section-kicker">Concluída</span>
+            <span aria-live="polite"><app-status-chip label="Transferência concluída" tone="success" /></span>
           </div>
 
           <div class="counterparty-grid">
             <div class="readonly-field">
-              <span class="readonly-field__label">Conta pagadora</span>
+              <span class="readonly-field__label">De</span>
               <strong class="readonly-field__value">{{ currentTransfer.payer.name }}</strong>
             </div>
 
             <div class="readonly-field">
-              <span class="readonly-field__label">Conta favorecida</span>
+              <span class="readonly-field__label">Para</span>
               <strong class="readonly-field__value">{{ currentTransfer.payee.name }}</strong>
             </div>
           </div>
 
-          <div class="details-note">
-            <span class="section-kicker">Contraparte</span>
-            <strong>{{ resolveCounterpartyLabel(currentTransfer) }}</strong>
+          <div class="readonly-field details-summary__date">
+            <span class="readonly-field__label">Data e hora</span>
+            <strong class="readonly-field__value">{{ formatDate(currentTransfer.createdAt) }}</strong>
           </div>
-        </article>
-
-        <article class="details-meta surface-card">
-          <div class="readonly-grid">
-            <div class="readonly-field">
-              <span class="readonly-field__label">Identificador</span>
-              <strong class="readonly-field__value">{{ currentTransfer.id }}</strong>
-            </div>
-
-            <div class="readonly-field">
-              <span class="readonly-field__label">Criada em</span>
-              <strong class="readonly-field__value">{{
-                formatDate(currentTransfer.createdAt)
-              }}</strong>
-            </div>
-
-            <div class="readonly-field">
-              <span class="readonly-field__label">Saldo após envio</span>
-              <strong class="readonly-field__value">{{
-                formatMoney(currentTransfer.payerBalanceAfter)
-              }}</strong>
-            </div>
-          </div>
-
-          <div class="timeline">
-            <span class="section-kicker">Linha do tempo</span>
-
-            @for (step of timelineSteps(); track step.label) {
-              <div class="timeline__item" [class.timeline__item--current]="step.isCurrent">
-                <div class="timeline__dot"></div>
-                <div class="timeline__content">
-                  <strong>{{ step.label }}</strong>
-                  <span>{{ step.timestampLabel }}</span>
-                  <p>{{ step.description }}</p>
-                </div>
-              </div>
-            }
-          </div>
-
         </article>
       }
     </section>

@@ -25,28 +25,23 @@
         [downloadFileName]="downloadFileName()"
         [kicker]="qrKicker()"
         [payload]="qrPayload()"
+        [showValue]="mode() === 'email'"
         [title]="qrTitle()"
+        valueLabel="E-mail da conta"
         [value]="qrValue()"
       />
 
       <aside class="qr-page-summary surface-card">
-        <span class="section-kicker">Apresentação</span>
-        <h2 class="section-title">Leitura rápida</h2>
+        <span class="section-kicker">Como usar</span>
+        <h2 class="section-title">Mostre este QR code</h2>
         <p class="section-copy">{{ helperCopy() }}</p>
 
-        <div class="readonly-grid">
+        @if (mode() === 'email') {
           <div class="readonly-field">
-            <span class="readonly-field__label">{{ valueLabel() }}</span>
+            <span class="readonly-field__label">E-mail da conta</span>
             <strong class="readonly-field__value">{{ qrValue() }}</strong>
           </div>
-
-          <div class="readonly-field">
-            <span class="readonly-field__label">Origem</span>
-            <strong class="readonly-field__value">
-              {{ mode() === 'paymentRequest' ? 'Payment request' : 'Perfil da conta' }}
-            </strong>
-          </div>
-        </div>
+        }
 
         <a class="button button--secondary button--block" [routerLink]="backLink()">
           {{ backLabel() }}

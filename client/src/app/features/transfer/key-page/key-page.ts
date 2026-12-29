@@ -31,13 +31,13 @@ export class TransferKeyPage {
   });
 
   protected readonly transferKeyForm = form(this.transferKeyModel, (schema) => {
-    required(schema.key, { message: 'Digite uma chave de transferência' });
+    required(schema.key, { message: 'Digite um e-mail ou link de cobrança' });
     validate(schema.key, ({ value }) => {
       if (value().trim()) return undefined;
 
       return {
         kind: 'blank-transfer-key',
-        message: 'Digite uma chave de transferência',
+        message: 'Digite um e-mail ou link de cobrança',
       };
     });
   });
@@ -60,7 +60,7 @@ export class TransferKeyPage {
     const resolution = resolveTransferKey(rawValue);
 
     if (resolution.kind == 'invalid') {
-      this.errorMessage.set('Digite um link, e-mail ou identificador de cobrança válido');
+      this.errorMessage.set('Digite um e-mail ou link de cobrança válido');
       return;
     }
 
@@ -78,7 +78,7 @@ export class TransferKeyPage {
     }
 
     if (email && paymentRequest) {
-      this.errorMessage.set('Informe apenas uma chave de transferência por vez');
+      this.errorMessage.set('Informe um e-mail ou link de cobrança por vez');
       return;
     }
 
@@ -89,7 +89,7 @@ export class TransferKeyPage {
 
     if (resolution.kind == 'invalid') {
       this.errorMessage.set(
-        email ? 'Digite um e-mail válido' : 'Digite um identificador de cobrança válido',
+        email ? 'Digite um e-mail válido' : 'Digite um link de cobrança válido',
       );
       return;
     }

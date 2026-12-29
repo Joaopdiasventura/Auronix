@@ -24,7 +24,7 @@ import { TransferService } from '../../../core/services/transfer/transfer.servic
       >
         Em revisão
         @if (reviewCount() > 0) {
-          <span class="transfer-tabs__count" [attr.aria-label]="reviewCount() + ' solicitações em revisão'">
+          <span class="transfer-tabs__count" [attr.aria-label]="reviewCount() + ' transferências aguardando confirmação'">
             {{ reviewCount() }}
           </span>
         }
