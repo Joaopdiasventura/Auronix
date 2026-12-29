@@ -33,6 +33,11 @@
   gap: var(--panel-gap);
 }
 
+.credential-list { display: grid; gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
+.credential-list__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--color-stroke); border-radius: var(--radius-md); }
+.credential-list__item span { display: grid; gap: 0.25rem; }
+.credential-list__item small { color: var(--color-text-muted); }
+
 .profile-form__copy {
 }
 

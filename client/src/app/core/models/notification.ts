@@ -11,7 +11,7 @@ export interface TransferCompletedNotificationData {
 
 export interface TransferRequestUpdatedNotificationData {
   requestId: string;
-  status: 'PENDING_EVALUATION' | 'UNDER_REVIEW' | 'REJECTED' | 'COMPLETED' | 'TECHNICAL_FAILURE';
+  status: 'PENDING_EVALUATION' | 'UNDER_REVIEW' | 'AUTHORIZED_FOR_SETTLEMENT' | 'REJECTED' | 'COMPLETED' | 'TECHNICAL_FAILURE';
   updatedAt: string;
   type: string;
 }

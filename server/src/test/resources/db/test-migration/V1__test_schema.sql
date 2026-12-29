@@ -74,6 +74,44 @@ CREATE TABLE fraud_transfer_requests (
     reason_codes TEXT NOT NULL
 );
 
+CREATE TABLE webauthn_credentials (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users (id),
+    credential_id BYTEA NOT NULL UNIQUE,
+    public_key_cose BYTEA NOT NULL,
+    user_handle BYTEA NOT NULL,
+    signature_count BIGINT NOT NULL DEFAULT 0,
+    backup_eligible BOOLEAN NOT NULL DEFAULT FALSE,
+    backed_up BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    last_used_at TIMESTAMP WITH TIME ZONE,
+    revoked_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE TABLE webauthn_challenges (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users (id),
+    purpose VARCHAR(24) NOT NULL,
+    request_id UUID REFERENCES fraud_transfer_requests (id),
+    transfer_fingerprint BYTEA,
+    challenge BYTEA NOT NULL UNIQUE,
+    request_options_json TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    consumed_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE TABLE webauthn_authorization_audit (
+    id UUID PRIMARY KEY,
+    request_id UUID NOT NULL REFERENCES fraud_transfer_requests (id),
+    payer_user_id UUID NOT NULL REFERENCES users (id),
+    credential_id UUID NOT NULL REFERENCES webauthn_credentials (id),
+    challenge_id UUID NOT NULL UNIQUE REFERENCES webauthn_challenges (id),
+    transfer_fingerprint BYTEA NOT NULL,
+    authorization_reason VARCHAR(80) NOT NULL,
+    authorized_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
 CREATE TABLE fraud_model_versions (
     model_version VARCHAR(160) PRIMARY KEY,
     algorithm VARCHAR(64) NOT NULL,

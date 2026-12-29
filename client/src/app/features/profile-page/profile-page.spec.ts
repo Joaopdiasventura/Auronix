@@ -6,6 +6,7 @@ import { configureAxe } from 'vitest-axe';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { UserService } from '../../core/services/user/user.service';
+import { WebAuthnService } from '../../core/services/webauthn/webauthn.service';
 import { ProfilePage } from './profile-page';
 
 const axe = configureAxe({
@@ -45,6 +46,12 @@ describe('ProfilePage', () => {
     logout: vi.fn().mockReturnValue(of(void 0)),
     update: vi.fn().mockReturnValue(of(void 0)),
   };
+  const webAuthnService = {
+    findCredentials: vi.fn().mockReturnValue(of([])),
+    registrationOptions: vi.fn(),
+    verifyRegistration: vi.fn(),
+    revokeCredential: vi.fn(),
+  };
 
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
@@ -53,6 +60,7 @@ describe('ProfilePage', () => {
         provideRouter([]),
         { provide: AuthService, useValue: authService },
         { provide: UserService, useValue: userService },
+        { provide: WebAuthnService, useValue: webAuthnService },
       ],
     }).compileComponents();
 
@@ -87,6 +95,7 @@ describe('ProfilePage', () => {
     });
     userService.logout.mockReturnValue(of(void 0));
     userService.update.mockReturnValue(of(void 0));
+    webAuthnService.findCredentials.mockReturnValue(of([]));
   });
 
   it('renders the account data', async () => {

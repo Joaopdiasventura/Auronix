@@ -11,3 +11,21 @@ export interface Transfer {
   payeeBalanceAfter: number;
   createdAt: string;
 }
+
+export type TransferRequestStatus =
+  | 'PENDING_EVALUATION'
+  | 'UNDER_REVIEW'
+  | 'AUTHORIZED_FOR_SETTLEMENT'
+  | 'REJECTED'
+  | 'COMPLETED'
+  | 'TECHNICAL_FAILURE';
+
+export interface TransferRequest {
+  id: string;
+  status: TransferRequestStatus;
+  amount: number;
+  recipientName: string;
+  recipientEmail: string;
+  createdAt: string;
+  updatedAt: string;
+}

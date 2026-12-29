@@ -133,7 +133,7 @@ Essa estrutura favorece uma entrega de baixo atrito para um domínio de cliente 
 | Conceito | Representação atual | Observações |
 | --- | --- | --- |
 | Usuário | modelo `User` | Identidade controlada pelo servidor, e-mail, nome de exibição, saldo e timestamps |
-| Transferência | ledger `Transfer` e `TransferRequest` | A solicitação assíncrona possui estados de avaliação/análise/recusa/conclusão/falha técnica; linhas do ledger representam transferências concluídas |
+| Transferência | ledger `Transfer` e `TransferRequest` | A solicitação assíncrona possui estados de avaliação/análise/autorização para liquidação/recusa/conclusão/falha técnica; linhas do ledger representam transferências concluídas |
 | Solicitação de pagamento | modelo `PaymentRequest` | Precursor da transferência que carrega um valor solicitado imutável e o usuário de origem |
 | Chave de transferência | resultado de `resolveTransferKey()` | Mecanismo de entrada canonizado que aceita e-mail, UUID de solicitação ou link de primeira parte |
 | Página de transações | `PageDto<Transfer>` | Navegação por páginas do Spring Data no histórico de transações |
@@ -226,6 +226,8 @@ package.json
 | `/transfer/scan` | Protegida | Ingestão de QR orientada por câmera |
 | `/transfer/create` | Protegida | Autorização e envio da transferência |
 | `/transfer/request/:id` | Protegida | Estado de avaliação e liquidação da solicitação |
+| `/transfer/review` | Protegida | Solicitações próprias paginadas que aguardam step-up WebAuthn |
+| `/transfer/review/:requestId` | Protegida | Detalhes da revisão e autorização WebAuthn vinculada à solicitação |
 | `/transfer/:id` | Protegida | Detalhe da transação liquidada no ledger |
 | `/payment-request/create` | Protegida | Emissão e compartilhamento de solicitação de pagamento |
 | `/payment-request/:id` | Protegida | Validação/detalhes da solicitação de pagamento |
@@ -337,8 +339,14 @@ O deployment em produção deve tratar o cliente como um participante de borda n
 **Notas de segurança**
 
 - O cliente chama `/api` na mesma origem. Nginx encaminha ao servidor e mantém SSE sem buffering, deixando cookies e CORS na mesma origem do navegador.
-- Proteção contra CSRF, flags de cookie, regras de CORS, rate limiting e controles antifraude são preocupações do backend e não estão implementados neste repositório.
+- Proteção contra CSRF, flags de cookie, regras de CORS e rate limiting continuam sendo preocupações do backend/deployment. O servidor controla decisões antifraude, autorização da solicitação e validações finais de liquidação; o cliente não aprova uma solicitação em revisão alterando estado de UI.
 - O cliente previne cenários óbvios de auto-pagamento, mas a aplicação transacional final deve permanecer no lado do servidor.
+
+### Solicitações em revisão e WebAuthn
+
+A área Transferências mantém `/transfer` como extrato liquidado e adiciona a aba **Em revisão** para solicitações `UNDER_REVIEW` do próprio pagador. A lista é paginada, mostra destinatário/valor/timestamps/estado e recarrega ao receber o SSE existente `transfer.request.updated`. Ao abrir uma linha, a interface mostra valor e destinatário antes do aviso de risco em destaque. Não exibe score antifraude, limiar, valores de features nem códigos internos.
+
+O usuário inicia a cerimônia no navegador de forma intencional. O cliente solicita primeiro um challenge vinculado à solicitação, chama a API nativa `navigator.credentials.get()` e envia a assertion serializada ao servidor. O cadastro de passkey no Perfil usa `navigator.credentials.create()`; as credenciais podem ser revogadas ali. Campos ArrayBuffer são codificados em base64url para JSON e as opções recebidas são decodificadas antes da chamada ao navegador. Navegador/contexto inseguro, cancelamento, credencial ausente, challenge expirado e rejeição do servidor aparecem como estados bloqueados/erro. Não existe botão de fallback. Somente o backend altera o estado para autorizado e inicia a liquidação.
 
 <a id="pt-escalabilidade--confiabilidade"></a>
 ## Escalabilidade e Confiabilidade
@@ -465,11 +473,18 @@ O client usa as rotas abaixo. Os detalhes do contrato backend estão no [guia da
 | /transaction | GET | Ler lista paginada de transações |
 | /transaction/{id} | GET | Ler transação liquidada |
 | /transaction/request/{id} | GET | Ler o estado de uma solicitação |
+| /transaction/requests?status=UNDER_REVIEW&page=0&size=10 | GET | Ler as solicitações em revisão do usuário atual |
+| /webauthn/credentials | GET | Listar passkeys ativas |
+| /webauthn/registration/options | POST | Iniciar cadastro de passkey |
+| /webauthn/registration/verify | POST | Concluir cadastro de passkey |
+| /webauthn/credentials/{credentialId} | DELETE | Revogar passkey própria |
+| /transaction/request/{id}/webauthn/options | POST | Criar challenge step-up vinculado à solicitação |
+| /transaction/request/{id}/webauthn/verify | POST | Verificar assertion e autorizar a solicitação |
 | /payment-request | POST | Criar cobrança |
 | /payment-request/{id} | GET | Ler cobrança |
 | /notifications/stream | GET (SSE) | Receber eventos de transferência e estado |
 
-O client envia CreateTransferDto com payeeAccountId e amount, ambos em unidades monetárias menores inteiras. A resposta contém id, estado, valor, createdAt e updatedAt. Os estados são PENDING_EVALUATION, UNDER_REVIEW, REJECTED, COMPLETED e TECHNICAL_FAILURE. O endpoint de estado não revela score, limiar, versão ativa do modelo ou códigos internos.
+O client envia CreateTransferDto com payeeAccountId e amount, ambos em unidades monetárias menores inteiras. A resposta contém id, estado, valor, nome/e-mail do destinatário, createdAt e updatedAt. Os estados incluem PENDING_EVALUATION, UNDER_REVIEW, AUTHORIZED_FOR_SETTLEMENT, REJECTED, COMPLETED e TECHNICAL_FAILURE. O endpoint de estado não revela score, limiar, versão ativa do modelo ou códigos internos.
 
 A listagem de transações usa parâmetros Spring Data page, size e sort. Um ledger Transfer contém resumos das contas pagadora/beneficiária, valor, snapshots de saldos antes/depois e createdAt. Uma cobrança contém id, value, resumo da conta e createdAt.
 

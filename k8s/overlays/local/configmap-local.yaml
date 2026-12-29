@@ -5,3 +5,4 @@ metadata:
   namespace: auronix
 data:
   CLIENT_URLS: http://localhost:18420
+  WEBAUTHN_ORIGINS: http://localhost:18420

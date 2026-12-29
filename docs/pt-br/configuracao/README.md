@@ -34,6 +34,9 @@ A configuração de runtime vem de variáveis de ambiente com defaults em `src/m
 | `JWT_EXPIRES_IN_MINUTES`              | Duracao do JWT                             | `120`                                      |
 | `COOKIE_SECURE`                       | Cookie apenas HTTPS                        | `false`                                    |
 | `COOKIE_SAME_SITE`                    | Politica SameSite do cookie                | `Strict`                                   |
+| `WEBAUTHN_RP_ID`                      | Domínio do relying party WebAuthn          | `localhost`                                |
+| `WEBAUTHN_RP_NAME`                    | Nome exibido no autenticador               | `Auronix`                                  |
+| `WEBAUTHN_ORIGINS`                    | Origens exatas do navegador, separadas por vírgula | `http://localhost:4200`             |
 
 `app.outbox.enabled`, `app.outbox.batch-size`, `app.outbox.publish-delay-ms` e `app.realtime.redis-subscribe-enabled` também são lidos por componentes, com defaults no código quando ausentes.
 
@@ -48,6 +51,8 @@ Compose fornece valores locais:
 - validação Hibernate do schema após as migrações Flyway.
 
 Esses valores não são configuração de produção.
+
+Compose mapeia `AURONIX_WEBAUTHN_RP_ID` e `AURONIX_WEBAUTHN_ORIGINS` para o servidor. `localhost` é contexto seguro para WebAuthn. No Kubernetes, defina `WEBAUTHN_RP_ID` com o domínio acessado pelo navegador e `WEBAUTHN_ORIGINS` com a origem `https://` exata. Não inclua `/api`, caminhos, subdomínios wildcard ou barra final na origem. A cerimônia falha de forma segura quando RP ID ou origem não correspondem.
 
 ## Kubernetes
 

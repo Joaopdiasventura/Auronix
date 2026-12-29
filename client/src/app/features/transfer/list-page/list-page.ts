@@ -15,6 +15,7 @@ import { DashboardMetric } from '../../../shared/view-models/ui';
 import { formatCurrency } from '../../../shared/utils/format-currency';
 import { formatDateTime } from '../../../shared/utils/format-date-time';
 import { httpErrorMessage } from '../../../shared/utils/http-error-message';
+import { TransferReviewTabs } from '../review-tabs/review-tabs';
 
 @Component({
   selector: 'app-transfer-list-page',
@@ -26,6 +27,7 @@ import { httpErrorMessage } from '../../../shared/utils/http-error-message';
     Skeleton,
     SkeletonListRow,
     SkeletonMetricCard,
+    TransferReviewTabs,
   ],
   templateUrl: './list-page.html',
   styleUrl: './list-page.scss',

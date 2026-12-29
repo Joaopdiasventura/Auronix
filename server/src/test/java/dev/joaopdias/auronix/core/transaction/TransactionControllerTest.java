@@ -1,7 +1,10 @@
 package dev.joaopdias.auronix.core.transaction;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -76,6 +81,43 @@ class TransactionControllerTest {
                     }
                     """))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reviewListUsesAuthenticatedPayerAndOnlyUnderReviewStatus() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(authenticationToken());
+        when(fraudTransferRequestService.findUnderReviewByPayer(eq(USER_ID), any(Pageable.class)))
+            .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/transaction/requests")
+                .param("status", "UNDER_REVIEW")
+                .param("page", "1")
+                .param("size", "5"))
+            .andExpect(status().isOk());
+
+        verify(fraudTransferRequestService).findUnderReviewByPayer(eq(USER_ID),
+            org.mockito.ArgumentMatchers.argThat(pageable -> pageable.getPageNumber() == 1 && pageable.getPageSize() == 5));
+    }
+
+    @Test
+    void reviewListRejectsOtherStatuses() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(authenticationToken());
+
+        mockMvc.perform(get("/transaction/requests").param("status", "COMPLETED"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reviewListCapsTheRequestedPageSize() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(authenticationToken());
+        when(fraudTransferRequestService.findUnderReviewByPayer(eq(USER_ID), any(Pageable.class)))
+            .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/transaction/requests").param("size", "1000"))
+            .andExpect(status().isOk());
+
+        verify(fraudTransferRequestService).findUnderReviewByPayer(eq(USER_ID),
+            org.mockito.ArgumentMatchers.argThat(pageable -> pageable.getPageSize() == 50));
     }
 
     private static UsernamePasswordAuthenticationToken authenticationToken() {

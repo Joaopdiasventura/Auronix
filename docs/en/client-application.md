@@ -138,7 +138,7 @@ This structure favors low-friction delivery for a bounded client domain. A globa
 | Concept            | Current representation                                     | Notes                                                                               |
 | ------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | User               | `User` model                                               | Server-owned identity, email, display name, balance, and timestamps                 |
-| Transfer           | `Transfer` ledger model and `TransferRequest`               | The asynchronous request has evaluation/review/rejection/completion/technical-failure states; settled ledger rows represent completed transfers |
+| Transfer           | `Transfer` ledger model and `TransferRequest`               | The asynchronous request has evaluation/review/authorized-for-settlement/rejection/completion/technical-failure states; settled ledger rows represent completed transfers |
 | Payment request    | `PaymentRequest` model                                     | Transfer precursor carrying an immutable requested amount and originating user      |
 | Transfer key       | `resolveTransferKey()` result                              | Canonicalized entry mechanism that accepts email, request UUID, or first-party link |
 | Transaction page   | `PageDto<Transfer>`                                           | Spring Data page-based navigation for the transaction history                       |
@@ -234,6 +234,8 @@ package.json
 | `/transfer/scan`          | Guarded      | Camera-driven QR ingestion                                  |
 | `/transfer/create`        | Guarded      | Transfer authorization and submission                       |
 | `/transfer/request/:id`   | Guarded      | Evaluation and settlement request state                     |
+| `/transfer/review`        | Guarded      | Paginated requests owned by the current user that await WebAuthn step-up |
+| `/transfer/review/:requestId` | Guarded   | Review details and request-bound WebAuthn authorization      |
 | `/transfer/:id`           | Guarded      | Settled ledger transaction detail                           |
 | `/payment-request/create` | Guarded      | Payment request issuance and sharing                        |
 | `/payment-request/:id`    | Guarded      | Payment request validation/details                          |
@@ -348,8 +350,14 @@ Production deployment should treat the client as an untrusted edge participant a
 **Security notes**
 
 - The client calls the same-origin `/api` path. Nginx proxies it to the server and forwards SSE without buffering, keeping cookie and CORS behavior on one browser origin.
-- CSRF protection, cookie flags, CORS rules, rate limiting, and fraud controls are backend concerns and are not implemented in this repository.
+- CSRF protection, cookie flags, CORS rules, and rate limiting remain backend/deployment concerns. The server owns fraud decisions, request authorization, and final settlement checks; the client cannot approve a reviewed request by changing UI state.
 - The client prevents obvious self-payment scenarios, but final transactional enforcement must remain server-side.
+
+### Reviewed requests and WebAuthn
+
+The Transfers area keeps `/transfer` as the settled ledger history and adds an **Under review** tab for the payer's own `UNDER_REVIEW` requests. The list is paginated, shows recipient/amount/timestamps/status, and reloads after the existing `transfer.request.updated` SSE event. Opening a row shows amount and recipient before the prominent risk notice. The UI does not display fraud score, threshold, feature values, or internal reason codes.
+
+The user starts the browser ceremony intentionally. The client first requests a request-bound challenge, then calls native `navigator.credentials.get()` and sends the serialized assertion to the server. Passkey enrollment from Profile uses `navigator.credentials.create()`; credentials can be revoked there. ArrayBuffer fields are encoded as base64url for JSON and decoded from server options before calling the browser API. Unsupported browser, insecure context, cancellation, missing credential, expired challenge, and server rejection are shown as blocked/error states. No fallback button is available. The backend alone changes state to authorized and starts settlement.
 
 <a id="en-scalability--reliability"></a>
 
@@ -481,11 +489,18 @@ The client uses the backend routes below. Backend contract details are documente
 | /transaction | GET | Read a pageable transaction list |
 | /transaction/{id} | GET | Read a settled ledger transaction |
 | /transaction/request/{id} | GET | Read a transfer request state |
+| /transaction/requests?status=UNDER_REVIEW&page=0&size=10 | GET | Read the current user's review requests |
+| /webauthn/credentials | GET | List active passkeys |
+| /webauthn/registration/options | POST | Start passkey enrollment |
+| /webauthn/registration/verify | POST | Finish passkey enrollment |
+| /webauthn/credentials/{credentialId} | DELETE | Revoke an owned passkey |
+| /transaction/request/{id}/webauthn/options | POST | Create a request-bound step-up challenge |
+| /transaction/request/{id}/webauthn/verify | POST | Verify the assertion and authorize the request |
 | /payment-request | POST | Create a payment request |
 | /payment-request/{id} | GET | Read a payment request |
 | /notifications/stream | GET (SSE) | Receive transfer and request-state events |
 
-The client submits a CreateTransferDto with payeeAccountId and amount, both in integer minor units. The response includes request id, state, amount, createdAt, and updatedAt. The request states are PENDING_EVALUATION, UNDER_REVIEW, REJECTED, COMPLETED, and TECHNICAL_FAILURE. The customer-facing request endpoint does not expose score, threshold, active model version, or internal reason codes.
+The client submits a CreateTransferDto with payeeAccountId and amount, both in integer minor units. The response includes request id, state, amount, recipient name/email, createdAt, and updatedAt. The request states include PENDING_EVALUATION, UNDER_REVIEW, AUTHORIZED_FOR_SETTLEMENT, REJECTED, COMPLETED, and TECHNICAL_FAILURE. The customer-facing request endpoint does not expose score, threshold, active model version, or internal reason codes.
 
 The pageable transaction endpoint uses Spring Data page, size, and sort parameters. A ledger Transfer has payer/payee account summaries, amount, before/after balance snapshots, and createdAt. A payment request has id, value, account summary, and createdAt.
 

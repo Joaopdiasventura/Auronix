@@ -34,6 +34,9 @@ Runtime configuration is read from environment variables with defaults in `src/m
 | `JWT_EXPIRES_IN_MINUTES`              | JWT expiration duration           | `120`                                      |
 | `COOKIE_SECURE`                       | HTTPS-only auth cookie flag       | `false`                                    |
 | `COOKIE_SAME_SITE`                    | Auth cookie SameSite policy       | `Strict`                                   |
+| `WEBAUTHN_RP_ID`                      | WebAuthn relying-party domain          | `localhost`                                |
+| `WEBAUTHN_RP_NAME`                    | Authenticator display name             | `Auronix`                                  |
+| `WEBAUTHN_ORIGINS`                    | Comma-separated exact browser origins  | `http://localhost:4200`                    |
 
 `app.outbox.enabled`, `app.outbox.batch-size`, `app.outbox.publish-delay-ms`, and `app.realtime.redis-subscribe-enabled` are also read by components, with defaults in code when absent.
 
@@ -48,6 +51,8 @@ Compose provides local development values:
 - Hibernate schema validation after Flyway migrations.
 
 These values are not production settings.
+
+Compose maps `AURONIX_WEBAUTHN_RP_ID` and `AURONIX_WEBAUTHN_ORIGINS` to the server. `localhost` is a secure context for WebAuthn. For Kubernetes, set `WEBAUTHN_RP_ID` to the browser-facing domain and `WEBAUTHN_ORIGINS` to the exact `https://` origin. Do not include `/api`, paths, wildcard subdomains, or a trailing slash in an origin. Browser ceremonies fail closed when the configured RP ID or origin does not match.
 
 ## Kubernetes
 

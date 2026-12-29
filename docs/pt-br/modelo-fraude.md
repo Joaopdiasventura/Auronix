@@ -45,3 +45,7 @@ As solicitações persistem estado `PENDING_EVALUATION`, `UNDER_REVIEW`, `REJECT
 ## Limitações
 
 Labels e cenários sintéticos codificam as premissas do próprio simulador. Métricas demonstram uma pipeline reproduzível e compatibilidade de parâmetros Java/Python, mas não provam desempenho contra fraude real nem autorizam bloqueio automático. Execute testes com `uv run pytest`. No ambiente de produção, dê acesso ao PostgreSQL somente por runner privado na VPC ou caminho aprovado de VPN/SSM; não exponha o banco publicamente.
+
+## Migrações e autorização step-up
+
+Flyway é o único responsável por criar ou alterar o schema; Hibernate roda em modo `validate`. Bancos novos executam `V1__initial_schema.sql`, seguido por `V2__webauthn_step_up.sql`, que adiciona credenciais, challenges duráveis de uso único, auditoria de autorização, índice por pagador/estado/data e o estado explícito de autorização para liquidação. Um banco com histórico Flyway diferente ou preexistente exige uma estratégia de compatibilidade deliberada. Não reescreva nem remova migrações aplicadas em banco persistente ou implantado. O reset explícito do README raiz serve somente para dados locais descartáveis.

@@ -119,6 +119,49 @@
           </a>
         </article>
       }
+
+      <article class="profile-qr-card surface-card">
+        <div>
+          <span class="section-kicker">Segurança</span>
+          <h2 class="section-title">Chaves de acesso</h2>
+          <p class="section-copy">Use WebAuthn, como Windows Hello, uma chave de segurança ou uma passkey, para confirmar transferências em revisão.</p>
+        </div>
+
+        @if (credentialError()) {
+          <div class="alert alert--error" role="alert"><p>{{ credentialError() }}</p></div>
+        }
+        @if (credentialMessage()) {
+          <div class="alert alert--success" aria-live="polite"><p>{{ credentialMessage() }}</p></div>
+        }
+
+        @if (credentials().length > 0) {
+          <ul class="credential-list">
+            @for (credential of credentials(); track credential.id) {
+              <li class="credential-list__item">
+                <span>
+                  <strong>Chave de acesso</strong>
+                  <small>Adicionada em {{ formatCredentialDate(credential.createdAt) }}</small>
+                </span>
+                <button
+                  class="button button--ghost"
+                  type="button"
+                  [disabled]="revokingCredentialId() === credential.id"
+                  (click)="revokeCredential(credential.id)"
+                >
+                  {{ revokingCredentialId() === credential.id ? 'Revogando...' : 'Revogar' }}
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="section-copy">Nenhuma chave de acesso cadastrada.</p>
+        }
+
+        <button class="button button--secondary" type="button" [disabled]="isRegisteringCredential()" (click)="registerCredential()">
+          @if (isRegisteringCredential()) { <span class="button__spinner" aria-hidden="true"></span> }
+          {{ isRegisteringCredential() ? 'Cadastrando chave...' : 'Cadastrar chave de acesso' }}
+        </button>
+      </article>
     </aside>
   </section>
 </section>

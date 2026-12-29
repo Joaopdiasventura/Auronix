@@ -1,0 +1,73 @@
+<section class="page-shell" [attr.aria-busy]="isLoading() ? 'true' : null">
+  <app-page-header kicker="Transferências" title="Solicitações em revisão">
+    <a class="button button--ghost" pageHeaderActions routerLink="/">Voltar ao painel</a>
+  </app-page-header>
+
+  <app-transfer-review-tabs />
+
+  @if (errorMessage()) {
+    <div class="alert alert--error" aria-live="polite">
+      <p>{{ errorMessage() }}</p>
+      <button class="button button--ghost" type="button" (click)="retry()">Tentar novamente</button>
+    </div>
+  }
+
+  <section class="review-panel surface-card" aria-labelledby="review-list-title">
+    <div class="review-panel__heading">
+      <div>
+        <span class="section-kicker">Aguardando sua confirmação</span>
+        <h2 class="section-title" id="review-list-title">Transferências em revisão</h2>
+      </div>
+      <div class="review-panel__pager" aria-label="Paginação das solicitações">
+        <button class="button button--ghost" type="button" [disabled]="!hasPreviousPage() || isLoading()" (click)="goToPreviousPage()">
+          Anterior
+        </button>
+        <span aria-live="polite">Página {{ page() + 1 }} de {{ totalPages() || 1 }}</span>
+        <button class="button button--secondary" type="button" [disabled]="!hasNextPage() || isLoading()" (click)="goToNextPage()">
+          Próxima
+        </button>
+      </div>
+    </div>
+
+    @if (isLoading()) {
+      <div class="review-list" aria-hidden="true">
+        @for (row of skeletonRows; track row) {
+          <app-skeleton-list-row variant="history" />
+        }
+      </div>
+    } @else if (hasRequests()) {
+      <div class="review-list">
+        @for (request of requests(); track request.id) {
+          <article class="review-row">
+            <div class="review-row__main">
+              <span class="section-kicker">Destinatário</span>
+              <strong>{{ request.recipientName || 'Conta protegida' }}</strong>
+              <small>{{ request.recipientEmail }}</small>
+            </div>
+            <div class="review-row__amount">
+              <span class="section-kicker">Valor</span>
+              <strong>{{ formatAmount(request.amount) }}</strong>
+            </div>
+            <div class="review-row__time">
+              <span class="section-kicker">Criada</span>
+              <strong>{{ formatDate(request.createdAt) }}</strong>
+              <small>Atualizada {{ formatDate(request.updatedAt) }}</small>
+            </div>
+            <div class="review-row__action">
+              <app-status-chip label="Em revisão" tone="warning" />
+              <a class="button button--secondary" [routerLink]="['/transfer/review', request.id]">
+                Conferir solicitação
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+    } @else if (!errorMessage()) {
+      <app-empty-state
+        description="Quando uma solicitação precisar de uma confirmação adicional, ela aparecerá aqui."
+        eyebrow="Em revisão"
+        title="Nenhuma solicitação aguardando confirmação"
+      />
+    }
+  </section>
+</section>

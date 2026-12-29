@@ -29,6 +29,7 @@ Os componentes de runtime e o job de modelo offline usam caminhos separados:
 flowchart LR
     Browser[Navegador] -->|REST e SSE| Angular[Client Angular]
     Angular -->|Chamadas de API| Spring[API e consumers Spring Boot]
+    Angular -->|Assertion WebAuthn vinculada à solicitação| Spring
     Spring <--> PostgreSQL[(PostgreSQL: estado financeiro, outbox, idempotência, registry)]
     Spring <--> RabbitMQ[(RabbitMQ: filas duráveis e eventos de domínio)]
     Spring <--> Redis[(Redis: metadata SSE e Pub/Sub)]
@@ -84,6 +85,41 @@ sequenceDiagram
 Se o modelo não puder ser carregado, o pedido vai para `TECHNICAL_FAILURE`; ele nunca é aprovado automaticamente. Uma decisão de análise para antes da liquidação, e uma falha financeira é registrada como `REJECTED`. O client recebe estado sem score ou códigos internos. A outbox vincula mudanças PostgreSQL à intenção de publicar; RabbitMQ ainda pode redeliver se o processo falhar entre aceitar a mensagem e marcar a linha como publicada.
 
 A ordenação determinística dos locks importa porque transferências concorrentes podem precisar do mesmo par de contas em direções opostas. Ordenar os IDs antes de adquirir locks `PESSIMISTIC_WRITE` faz transações concorrentes pedirem locks na mesma ordem, reduzindo ciclos previsíveis de deadlock. O saldo é checado novamente dentro da transação bloqueada porque a validação HTTP anterior pode ficar obsoleta antes da liquidação pelo consumer.
+
+Quando o modelo envia uma solicitação para análise, o consumer assíncrono para antes da liquidação. O pagador autenticado pode consultar apenas a própria solicitação e iniciar o fluxo WebAuthn vinculado a ela:
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente Angular
+    participant API as API Spring Boot
+    participant PG as PostgreSQL
+    participant OB as Outbox transacional
+    participant PUB as Publisher da outbox
+    participant MQ as RabbitMQ
+    participant W as Worker de transferência
+    participant REDIS as Redis Pub/Sub
+    participant SSE as Registro SSE
+    C->>API: GET /transaction/requests?status=UNDER_REVIEW
+    API->>PG: Consulta por pagador autenticado, estado e data
+    C->>API: POST opções WebAuthn da solicitação específica
+    API->>PG: Persiste challenge aleatório, pagador, solicitação, fingerprint, expiração
+    API-->>C: PublicKeyCredentialRequestOptions
+    C->>C: navigator.credentials.get() exige verificação do usuário
+    C->>API: POST assertion e id do challenge
+    API->>PG: Bloqueia challenge, solicitação e credencial; valida estado e fingerprint atuais
+    API->>PG: Consome challenge; grava auditoria; define AUTHORIZED_FOR_SETTLEMENT
+    API->>OB: Enfileira atualização de estado e transfer.create na mesma transação
+    PUB->>MQ: Publica evento de transferência autorizada
+    MQ->>W: Entrega (at-least-once)
+    W->>PG: Checa idempotência; revalida solicitação e bloqueia contas/saldo
+    W->>PG: Persiste ledger e COMPLETED, ou estado de recusa/falha
+    PUB->>MQ: Publica atualização de estado pela outbox
+    MQ->>REDIS: Consumer de notificação publica atualização
+    REDIS->>SSE: Distribui às réplicas inscritas
+    SSE-->>C: Emitter local notifica cliente conectado
+```
+
+Cada challenge é de uso único, expira em três minutos e fica vinculado ao pagador e à fingerprint exata da transferência. Locks de linha e a transação da outbox funcionam entre réplicas do servidor. WebAuthn comprova user presence/verification somente para esta solicitação; o worker ainda revalida pagador, beneficiário, valor persistido, saldo disponível e estado. RabbitMQ continua at-least-once, e `processed_events` evita efeitos duplicados de liquidação. SSE apenas sinaliza atualização; o cliente recupera o estado atual por HTTP.
 
 ## Outbox Transacional
 

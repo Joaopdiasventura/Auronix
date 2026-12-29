@@ -21,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -107,6 +109,9 @@ class FinancePostgresIntegrationTest {
         transactionTemplate = new TransactionTemplate(transactionManager);
         outboxEventRepository.deleteAll();
         processedEventRepository.deleteAll();
+        jdbcTemplate.update("DELETE FROM webauthn_authorization_audit");
+        jdbcTemplate.update("DELETE FROM webauthn_challenges");
+        jdbcTemplate.update("DELETE FROM webauthn_credentials");
         fraudTransferRequestRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();
@@ -117,13 +122,18 @@ class FinancePostgresIntegrationTest {
         assertThat(jdbcTemplate.queryForList(
             "SELECT version FROM flyway_schema_history WHERE type = 'SQL' ORDER BY installed_rank",
             String.class
-        )).containsExactly("1");
+        )).containsExactly("1", "2");
         assertThat(jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.fraud_active_model') IS NOT NULL",
             Boolean.class
         )).isTrue();
         assertThat(jdbcTemplate.queryForObject(
             "SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.fraud_transfer_requests'::regclass AND contype = 'f'",
+            Integer.class
+        )).isEqualTo(3);
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN " +
+                "('webauthn_credentials', 'webauthn_challenges', 'webauthn_authorization_audit')",
             Integer.class
         )).isEqualTo(3);
     }
@@ -244,6 +254,53 @@ class FinancePostgresIntegrationTest {
     }
 
     @Test
+    void reviewRequestPageIsScopedToPayerAndStatus() {
+        User firstPayer = user("review-list-first@example.com");
+        User secondPayer = user("review-list-second@example.com");
+        Account firstAccount = account(firstPayer, 5000);
+        Account secondAccount = account(secondPayer, 5000);
+        User recipient = user("review-list-recipient@example.com");
+        Account recipientAccount = account(recipient, 500);
+
+        FraudTransferRequest ownedReview = request(firstPayer, firstAccount, recipientAccount,
+            FraudTransferStatus.UNDER_REVIEW, 200);
+        request(secondPayer, secondAccount, recipientAccount, FraudTransferStatus.UNDER_REVIEW, 300);
+        request(firstPayer, firstAccount, recipientAccount, FraudTransferStatus.COMPLETED, 400);
+
+        Page<FraudTransferRequestResponseDto> result = fraudTransferRequestService.findUnderReviewByPayer(
+            firstPayer.getId(), PageRequest.of(0, 1)
+        );
+
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getContent()).singleElement().satisfies(dto -> {
+            assertThat(dto.id()).isEqualTo(ownedReview.getId());
+            assertThat(dto.status()).isEqualTo(FraudTransferStatus.UNDER_REVIEW);
+            assertThat(dto.amount()).isEqualTo(200);
+            assertThat(dto.recipientEmail()).isEqualTo(recipient.getEmail());
+        });
+    }
+
+    @Test
+    void authorizedRequestCanEnterSettlementOnlyWithItsPersistedTransferFields() {
+        User payer = user("authorized-settlement-payer@example.com");
+        Account payerAccount = account(payer, 5000);
+        Account payeeAccount = account(user("authorized-settlement-payee@example.com"), 500);
+        FraudTransferRequest request = request(
+            payer, payerAccount, payeeAccount, FraudTransferStatus.AUTHORIZED_FOR_SETTLEMENT, 700
+        );
+
+        assertThat(fraudTransferRequestService.lockApprovedRequestForSettlement(
+            request.getId(), payer.getId(), payeeAccount.getId(), 700
+        )).isTrue();
+        assertThatThrownBy(() -> fraudTransferRequestService.lockApprovedRequestForSettlement(
+            request.getId(), payer.getId(), payeeAccount.getId(), 701
+        )).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> fraudTransferRequestService.lockApprovedRequestForSettlement(
+            request.getId(), payer.getId(), UUID.randomUUID(), 700
+        )).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void activeModelWithUnsupportedFeatureOrderIsRejected() {
         jdbcTemplate.update("DELETE FROM fraud_model_promotion_audit");
         jdbcTemplate.update("DELETE FROM fraud_model_versions");
@@ -293,6 +350,23 @@ class FinancePostgresIntegrationTest {
         account.setUser(user);
         account.setBalance(balance);
         return accountRepository.saveAndFlush(account);
+    }
+
+    private FraudTransferRequest request(
+        User payer,
+        Account payerAccount,
+        Account payeeAccount,
+        FraudTransferStatus status,
+        long amount
+    ) {
+        FraudTransferRequest request = new FraudTransferRequest();
+        request.setId(UUID.randomUUID());
+        request.setPayerUser(payer);
+        request.setPayerAccount(payerAccount);
+        request.setPayeeAccount(payeeAccount);
+        request.setAmount(amount);
+        request.setStatus(status);
+        return fraudTransferRequestRepository.saveAndFlush(request);
     }
 
     private User user(String email) {

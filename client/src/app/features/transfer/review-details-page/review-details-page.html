@@ -1,0 +1,82 @@
+<section class="page-shell" [attr.aria-busy]="isLoading() ? 'true' : null">
+  <app-page-header kicker="Transferências" title="Conferir solicitação">
+    <a class="button button--ghost" pageHeaderActions routerLink="/transfer/review">Voltar às solicitações</a>
+  </app-page-header>
+
+  <app-transfer-review-tabs />
+
+  @if (errorMessage()) {
+    <div class="alert alert--error" role="alert"><p>{{ errorMessage() }}</p></div>
+  }
+  @if (actionMessage()) {
+    <div class="alert alert--success" aria-live="polite"><p>{{ actionMessage() }}</p></div>
+  }
+
+  @if (request(); as currentRequest) {
+    <section class="review-detail surface-card" aria-labelledby="review-detail-title">
+      <div class="review-detail__header">
+        <div>
+          <span class="section-kicker">Revise os dados antes de continuar</span>
+          <h2 class="section-title" id="review-detail-title">Transferência para {{ currentRequest.recipientName || 'Conta protegida' }}</h2>
+        </div>
+        <app-status-chip [label]="statusLabel()" [tone]="statusTone()" />
+      </div>
+
+      <dl class="review-detail__facts">
+        <div>
+          <dt>Valor da transferência</dt>
+          <dd>{{ formatAmount(currentRequest.amount) }}</dd>
+        </div>
+        <div>
+          <dt>Destinatário</dt>
+          <dd>{{ currentRequest.recipientName || 'Conta protegida' }}</dd>
+          <small>{{ currentRequest.recipientEmail }}</small>
+        </div>
+        <div>
+          <dt>Solicitação criada</dt>
+          <dd>{{ formatDate(currentRequest.createdAt) }}</dd>
+        </div>
+        <div>
+          <dt>Última atualização</dt>
+          <dd>{{ formatDate(currentRequest.updatedAt) }}</dd>
+        </div>
+      </dl>
+
+      @if (isUnderReview()) {
+        <aside class="risk-notice" aria-labelledby="risk-notice-title">
+          <span class="section-kicker">Atenção</span>
+          <h3 id="risk-notice-title">Precisamos confirmar que é você</h3>
+          <p>
+            Identificamos um sinal de risco nesta transferência e precisamos confirmar que é realmente você antes de prosseguir.
+            Confira o destinatário e o valor antes de confirmar. Se você não iniciou esta transferência, não autorize.
+          </p>
+        </aside>
+
+        @if (!credentialsAvailable()) {
+          <div class="review-help">
+            <p>Cadastre uma chave de acesso no perfil para continuar. Esta confirmação não pode ser ignorada nem substituída por outro método.</p>
+            <a class="button button--secondary" routerLink="/profile">Gerenciar chaves de acesso</a>
+          </div>
+        }
+
+        <button
+          class="button button--primary"
+          type="button"
+          [disabled]="isAuthorizing() || !credentialsAvailable()"
+          (click)="authorize()"
+        >
+          @if (isAuthorizing()) { <span class="button__spinner" aria-hidden="true"></span> }
+          {{ isAuthorizing() ? 'Aguardando confirmação...' : 'Confirmar com chave de acesso' }}
+        </button>
+      } @else if (currentRequest.status === 'AUTHORIZED_FOR_SETTLEMENT') {
+        <p class="review-help" aria-live="polite">A confirmação foi recebida. O processamento assíncrono ainda vai validar saldo e concluir a transferência.</p>
+      } @else {
+        <p class="review-help">Esta solicitação não aguarda mais uma confirmação. O estado exibido acima reflete a atualização mais recente.</p>
+      }
+    </section>
+  } @else if (isLoading()) {
+    <section class="review-detail surface-card" aria-live="polite">Carregando os dados da solicitação…</section>
+  } @else if (errorMessage()) {
+    <button class="button button--secondary" type="button" (click)="retry()">Tentar novamente</button>
+  }
+</section>

@@ -108,6 +108,18 @@ spec:
                 configMapKeyRef:
                   name: auronix-config
                   key: CLIENT_URLS
+            - name: WEBAUTHN_RP_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: WEBAUTHN_RP_ID
+            - name: WEBAUTHN_RP_NAME
+              value: Auronix
+            - name: WEBAUTHN_ORIGINS
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: WEBAUTHN_ORIGINS
             - name: COOKIE_SECURE
               valueFrom:
                 configMapKeyRef:

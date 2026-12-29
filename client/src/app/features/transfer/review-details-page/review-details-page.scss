@@ -1,0 +1,17 @@
+:host { display: block; }
+
+.review-detail { display: grid; gap: var(--panel-gap); }
+.review-detail__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--stack-sm); }
+.review-detail__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; }
+.review-detail__facts > div { display: grid; gap: 0.35rem; padding: 1rem; border: 1px solid var(--color-stroke); border-radius: var(--radius-lg); }
+.review-detail__facts dt { color: var(--color-text-muted); font-size: 0.86rem; }
+.review-detail__facts dd { margin: 0; font-weight: 700; }
+.review-detail__facts small { color: var(--color-text-muted); }
+.risk-notice { padding: 1rem 1.15rem; border: 1px solid rgb(210 173 97 / 0.45); border-left-width: 0.35rem; border-radius: var(--radius-lg); background: rgb(210 173 97 / 0.1); }
+.risk-notice h3 { margin: 0.25rem 0 0.5rem; }
+.risk-notice p { margin: 0; line-height: 1.55; }
+.review-help { display: grid; gap: 0.75rem; padding: 1rem; border-radius: var(--radius-lg); background: var(--color-surface-2); }
+.review-help p { margin: 0; }
+.review-help .button { justify-self: start; }
+
+@media (max-width: 600px) { .review-detail__facts { grid-template-columns: 1fr; } }

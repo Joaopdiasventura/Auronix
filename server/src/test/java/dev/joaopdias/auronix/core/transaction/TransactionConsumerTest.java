@@ -56,7 +56,8 @@ class TransactionConsumerTest {
     void scoresBeforeIdempotentSettlement() {
         CreateTransferEvent event = new CreateTransferEvent(EVENT_ID, PAYER_USER_ID, PAYEE_ACCOUNT_ID, 300L);
         FraudDecision decision = new FraudDecision(model(), 0.1, false);
-        when(fraudTransferRequestService.isPending(EVENT_ID)).thenReturn(true);
+        when(fraudTransferRequestService.canProcess(EVENT_ID)).thenReturn(true);
+        when(fraudTransferRequestService.isAuthorized(EVENT_ID)).thenReturn(false);
         when(fraudScoringService.evaluate(event)).thenReturn(decision);
         when(fraudTransferRequestService.recordDecision(EVENT_ID, decision)).thenReturn(FraudDecisionResult.APPROVE_FOR_SETTLEMENT);
         when(idempotentMessageService.process(eq(EVENT_ID), eq("transfer.create"), eq(PAYEE_ACCOUNT_ID), any(Runnable.class)))
@@ -78,7 +79,8 @@ class TransactionConsumerTest {
     void reviewDecisionDoesNotSettle() {
         CreateTransferEvent event = new CreateTransferEvent(EVENT_ID, PAYER_USER_ID, PAYEE_ACCOUNT_ID, 300L);
         FraudDecision decision = new FraudDecision(model(), 0.8, true);
-        when(fraudTransferRequestService.isPending(EVENT_ID)).thenReturn(true);
+        when(fraudTransferRequestService.canProcess(EVENT_ID)).thenReturn(true);
+        when(fraudTransferRequestService.isAuthorized(EVENT_ID)).thenReturn(false);
         when(fraudScoringService.evaluate(event)).thenReturn(decision);
         when(fraudTransferRequestService.recordDecision(EVENT_ID, decision)).thenReturn(FraudDecisionResult.UNDER_REVIEW);
 
@@ -91,7 +93,7 @@ class TransactionConsumerTest {
     @Test
     void repeatedDeliveryOfTerminalRequestDoesNotRescore() {
         CreateTransferEvent event = new CreateTransferEvent(EVENT_ID, PAYER_USER_ID, PAYEE_ACCOUNT_ID, 300L);
-        when(fraudTransferRequestService.isPending(EVENT_ID)).thenReturn(false);
+        when(fraudTransferRequestService.canProcess(EVENT_ID)).thenReturn(false);
 
         transactionConsumer.handleCreateTransfer(event);
 
@@ -102,13 +104,32 @@ class TransactionConsumerTest {
     @Test
     void missingActiveModelMarksRequestTechnicalFailureAndNeverSettles() {
         CreateTransferEvent event = new CreateTransferEvent(EVENT_ID, PAYER_USER_ID, PAYEE_ACCOUNT_ID, 300L);
-        when(fraudTransferRequestService.isPending(EVENT_ID)).thenReturn(true);
+        when(fraudTransferRequestService.canProcess(EVENT_ID)).thenReturn(true);
+        when(fraudTransferRequestService.isAuthorized(EVENT_ID)).thenReturn(false);
         when(fraudScoringService.evaluate(event)).thenThrow(new FraudModelUnavailableException("no active model"));
 
         transactionConsumer.handleCreateTransfer(event);
 
         verify(fraudTransferRequestService).markTechnicalFailure(EVENT_ID, "MODEL_UNAVAILABLE");
         verifyNoInteractions(idempotentMessageService, fraudTransferWorkflowService);
+    }
+
+    @Test
+    void authorizedReviewedRequestSkipsFraudRescoringAndSettlesThroughIdempotentWorkflow() {
+        CreateTransferEvent event = new CreateTransferEvent(EVENT_ID, PAYER_USER_ID, PAYEE_ACCOUNT_ID, 300L);
+        when(fraudTransferRequestService.canProcess(EVENT_ID)).thenReturn(true);
+        when(fraudTransferRequestService.isAuthorized(EVENT_ID)).thenReturn(true);
+        when(idempotentMessageService.process(eq(EVENT_ID), eq("transfer.create"), eq(PAYEE_ACCOUNT_ID), any(Runnable.class)))
+            .thenAnswer(invocation -> {
+                Runnable action = invocation.getArgument(3);
+                action.run();
+                return true;
+            });
+
+        transactionConsumer.handleCreateTransfer(event);
+
+        verify(fraudScoringService, never()).evaluate(event);
+        verify(fraudTransferWorkflowService).settle(event);
     }
 
     private FraudModel model() {

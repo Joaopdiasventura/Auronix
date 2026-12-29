@@ -37,13 +37,15 @@ public class TransactionConsumer {
 
     @RabbitListener(queues = RabbitNames.TRANSFER_CREATE_QUEUE)
     public void handleCreateTransfer(CreateTransferEvent event) {
-        if (!fraudTransferRequestService.isPending(event.eventId()))
+        if (!fraudTransferRequestService.canProcess(event.eventId()))
             return;
         try {
-            FraudDecision decision = fraudScoringService.evaluate(event);
-            if (fraudTransferRequestService.recordDecision(event.eventId(),
-                    decision) != FraudDecisionResult.APPROVE_FOR_SETTLEMENT)
-                return;
+            if (!fraudTransferRequestService.isAuthorized(event.eventId())) {
+                FraudDecision decision = fraudScoringService.evaluate(event);
+                if (fraudTransferRequestService.recordDecision(event.eventId(),
+                        decision) != FraudDecisionResult.APPROVE_FOR_SETTLEMENT)
+                    return;
+            }
             idempotentMessageService.process(
                     event.eventId(),
                     "transfer.create",

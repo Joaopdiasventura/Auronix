@@ -29,6 +29,7 @@ The runtime components and the offline model job use separate paths:
 flowchart LR
     Browser[Browser] -->|REST and SSE| Angular[Angular client]
     Angular -->|API calls| Spring[Spring Boot API and consumers]
+    Angular -->|Request-bound WebAuthn assertion| Spring
     Spring <--> PostgreSQL[(PostgreSQL: financial state, outbox, idempotency, model registry)]
     Spring <--> RabbitMQ[(RabbitMQ: durable queues and domain events)]
     Spring <--> Redis[(Redis: SSE metadata and Pub/Sub)]
@@ -84,6 +85,41 @@ sequenceDiagram
 If the model cannot be loaded, the request is recorded as `TECHNICAL_FAILURE`; the request is not automatically approved. A review decision stops before settlement, and a settlement failure is recorded as `REJECTED`. The client receives state updates without the score or internal reason codes. The outbox couples PostgreSQL changes to publish intent, while RabbitMQ can still redeliver if a process fails between broker acceptance and marking an outbox row published.
 
 The deterministic lock order matters because concurrent transfers may need the same pair of accounts from opposite directions. Sorting account IDs before acquiring `PESSIMISTIC_WRITE` locks makes competing transactions request locks in the same order, reducing predictable deadlock cycles. The balance is checked again inside the locked transaction because the earlier HTTP validation can become stale before the consumer settles the transfer.
+
+When the model routes a request to review, the asynchronous consumer stops before settlement. The authenticated payer can inspect only their own request and start the request-bound WebAuthn flow:
+
+```mermaid
+sequenceDiagram
+    participant C as Angular client
+    participant API as Spring Boot API
+    participant PG as PostgreSQL
+    participant OB as Transactional outbox
+    participant PUB as Outbox publisher
+    participant MQ as RabbitMQ
+    participant W as Transfer worker
+    participant REDIS as Redis Pub/Sub
+    participant SSE as SSE registry
+    C->>API: GET /transaction/requests?status=UNDER_REVIEW
+    API->>PG: Query by authenticated payer, status and created time
+    C->>API: POST request-specific WebAuthn options
+    API->>PG: Store random challenge, payer, request, fingerprint, expiry
+    API-->>C: PublicKeyCredentialRequestOptions
+    C->>C: navigator.credentials.get() with user verification required
+    C->>API: POST assertion and challenge ID
+    API->>PG: Lock challenge, request and credential; verify current state and fingerprint
+    API->>PG: Consume challenge; store audit; set AUTHORIZED_FOR_SETTLEMENT
+    API->>OB: Enqueue state update and transfer.create in same transaction
+    PUB->>MQ: Publish authorized transfer event
+    MQ->>W: Deliver (at-least-once)
+    W->>PG: Idempotency check; revalidate request and lock accounts/balance
+    W->>PG: Persist ledger and COMPLETED, or rejection/failure state
+    PUB->>MQ: Publish outbox-backed state update
+    MQ->>REDIS: Notification consumer publishes state update
+    REDIS->>SSE: Fan out to subscribed server replicas
+    SSE-->>C: Local emitter notifies connected client
+```
+
+Each challenge is single-use, expires after three minutes, and is scoped to the payer and exact transfer fingerprint. The database row locks and outbox transaction work across server replicas. WebAuthn proves user presence/verification for this request only; the worker still revalidates the persisted payer, payee, amount, available balance, and request status. RabbitMQ remains at-least-once, with `processed_events` preventing duplicate settlement effects. SSE is only a refresh signal; clients recover current state from HTTP.
 
 ## Transactional Outbox
 

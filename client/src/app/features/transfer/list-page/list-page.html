@@ -6,6 +6,8 @@
     <a class="button button--ghost" pageHeaderActions routerLink="/">Voltar ao painel</a>
   </app-page-header>
 
+  <app-transfer-review-tabs />
+
   @if (errorMessage()) {
     <div class="alert alert--error" aria-live="polite">
       <p>{{ errorMessage() }}</p>

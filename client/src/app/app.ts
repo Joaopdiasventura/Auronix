@@ -165,6 +165,7 @@ export class App {
       const descriptions: Record<typeof event.data.status, string> = {
         PENDING_EVALUATION: 'Sua transferência está sendo avaliada.',
         UNDER_REVIEW: 'Sua transferência está em análise.',
+        AUTHORIZED_FOR_SETTLEMENT: 'Sua confirmação foi recebida. A transferência está sendo processada.',
         REJECTED: 'Sua transferência não foi concluída.',
         COMPLETED: 'Sua transferência foi concluída.',
         TECHNICAL_FAILURE: 'Não foi possível processar sua transferência.',
@@ -174,7 +175,9 @@ export class App {
         id: event.id,
         title: completed ? 'Transferência concluída' : 'Atualização da transferência',
         message: descriptions[event.data.status],
-        route: ['/transfer/request', event.data.requestId],
+        route: event.data.status === 'UNDER_REVIEW' || event.data.status === 'AUTHORIZED_FOR_SETTLEMENT'
+          ? ['/transfer/review', event.data.requestId]
+          : ['/transfer/request', event.data.requestId],
         variant: completed ? 'success' : event.data.status == 'REJECTED' ? 'error' : 'info',
       };
     }

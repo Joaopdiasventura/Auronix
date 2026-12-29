@@ -61,6 +61,7 @@ describe('TransferListPage', () => {
 
   const transferService = {
     findMany: vi.fn(),
+    findReviewRequests: vi.fn(),
   };
 
   async function createComponent(): Promise<void> {
@@ -98,6 +99,7 @@ describe('TransferListPage', () => {
         empty: false,
       }),
     );
+    transferService.findReviewRequests.mockReturnValue(of({ content: [], totalElements: 0 }));
   });
 
   it('renders the transfer summary', async () => {

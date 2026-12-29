@@ -5,4 +5,6 @@ metadata:
   namespace: auronix
 data:
   CLIENT_URLS: https://__AURONIX_INGRESS_HOST__
+  WEBAUTHN_RP_ID: __AURONIX_INGRESS_HOST__
+  WEBAUTHN_ORIGINS: https://__AURONIX_INGRESS_HOST__
   COOKIE_SECURE: "true"
