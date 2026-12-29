@@ -51,7 +51,7 @@ Esses valores não são configuração de produção.
 
 ## Kubernetes
 
-`auronix-config` contém configurações não sensíveis. `auronix-secrets` contém credenciais de banco, credenciais RabbitMQ e `JWT_SECRET`. A configuração Kustomize de produção usa placeholders para endpoints externos de PostgreSQL, RabbitMQ e Redis e `JPA_DDL_AUTO=validate`. A única migração de produção V1 inicializa bancos novos. Bancos com histórico V2/V3 não devem usar este conjunto somente com V1 sem uma estratégia deliberada para histórico e dados; consulte a documentação da aplicação.
+`auronix-config` contém configurações não sensíveis. `auronix-secrets` contém credenciais de banco, credenciais RabbitMQ e `JWT_SECRET`. A configuração Kustomize de produção usa placeholders para endpoints externos de PostgreSQL, RabbitMQ e Redis e `JPA_DDL_AUTO=validate`. A única migração de produção V1 inicializa bancos novos. Bancos com histórico Flyway diferente ou preexistente não têm suporte automático e exigem uma estratégia deliberada de compatibilidade; consulte a documentação da aplicação.
 
 ## Testes
 
