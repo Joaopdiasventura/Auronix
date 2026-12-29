@@ -4,7 +4,7 @@
 
 ```text
 Desenvolvimento local:
-Docker Compose -> server, db, message-br, cache
+Docker Compose -> server, db, queue, cache
 
 Validação Kubernetes local:
 Kind -> overlay local Kustomize com dependências in-cluster
@@ -32,7 +32,7 @@ Executar a validação local:
 powershell -ExecutionPolicy Bypass -File scripts\validate-local.ps1
 ```
 
-`validate-local.ps1` verifica Docker e Compose, valida a configuração Compose, inicia containers, aguarda health de `db`, `message-br`, `cache` e `server`, executa `smoke-local.ps1`, depois roda testes Maven e package Maven.
+`validate-local.ps1` verifica Docker e Compose, valida a configuração Compose, inicia containers, aguarda health de `db`, `queue`, `cache` e `server`, executa `smoke-local.ps1`, depois roda testes Maven e package Maven.
 
 `smoke-local.ps1` verifica:
 

@@ -46,7 +46,7 @@ Invoke-Step "Start containers" {
 
 Invoke-Step "Wait for service health" {
     Wait-ServiceHealthy -Service "db"
-    Wait-ServiceHealthy -Service "message-br"
+    Wait-ServiceHealthy -Service "queue"
     Wait-ServiceHealthy -Service "cache"
     Wait-ServiceHealthy -Service "server" -TimeoutSeconds 240
 }

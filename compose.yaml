@@ -18,13 +18,13 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./scripts/postgres-init.sh:/docker-entrypoint-initdb.d/10-auronix-roles.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 12
       start_period: 10s
 
-  message-br:
+  queue:
     image: rabbitmq:4-management
     restart: unless-stopped
     environment:
@@ -36,7 +36,11 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping && rabbitmq-diagnostics -q check_port_connectivity"]
+      test:
+        [
+          "CMD-SHELL",
+          "rabbitmq-diagnostics -q ping && rabbitmq-diagnostics -q check_port_connectivity",
+        ]
       interval: 5s
       timeout: 5s
       retries: 15
@@ -66,7 +70,7 @@ services:
       DATABASE_PASSWORD: ${AURONIX_APP_DB_PASSWORD:?Set AURONIX_APP_DB_PASSWORD in .env}
       FLYWAY_DATABASE_USERNAME: ${AURONIX_APP_DB_USER:?Set AURONIX_APP_DB_USER in .env}
       FLYWAY_DATABASE_PASSWORD: ${AURONIX_APP_DB_PASSWORD:?Set AURONIX_APP_DB_PASSWORD in .env}
-      RABBITMQ_URL: ${AURONIX_RABBITMQ_URL:-amqp://message-br:5672/}
+      RABBITMQ_URL: ${AURONIX_RABBITMQ_URL:-amqp://queue:5672/}
       RABBITMQ_USERNAME: ${AURONIX_RABBITMQ_USER:?Set AURONIX_RABBITMQ_USER in .env}
       RABBITMQ_PASSWORD: ${AURONIX_RABBITMQ_PASSWORD:?Set AURONIX_RABBITMQ_PASSWORD in .env}
       REDIS_URL: ${AURONIX_REDIS_URL:-redis://cache:6379}
@@ -80,12 +84,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      message-br:
+      queue:
         condition: service_healthy
       cache:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "timeout 5 bash -c 'echo > /dev/tcp/127.0.0.1/$$SERVER_PORT'"]
+      test:
+        [
+          "CMD-SHELL",
+          "timeout 5 bash -c 'echo > /dev/tcp/127.0.0.1/$$SERVER_PORT'",
+        ]
       interval: 10s
       timeout: 5s
       retries: 12

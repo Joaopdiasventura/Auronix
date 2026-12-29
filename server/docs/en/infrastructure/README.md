@@ -4,21 +4,21 @@
 
 The repository-root [`compose.yaml`](../../../../compose.yaml) is the local development topology. It is not the production architecture. `server/compose.yaml` includes the root file for existing server-local scripts.
 
-| Service | Image/source | Ports | Persistence | Health check |
-| --- | --- | --- | --- | --- |
-| `client` | local `client/Dockerfile` build | `4200:80` | none | HTTP response on port `80` |
-| `server` | local `server/Dockerfile` build | `8080:8080` | none | TCP check on configured server port |
-| `db` | `postgres:17-alpine` | `5432:5432` | `auronix-local-postgres` | `pg_isready` |
-| `message-br` | `rabbitmq:4-management` | `5672:5672`, `15672:15672` | `auronix-local-rabbitmq` | `rabbitmq-diagnostics ping` and AMQP port check |
-| `cache` | `redis:8-alpine` | internal `6379` | `auronix-local-redis` | `redis-cli ping` |
-| `fraud-model` | local `models/Dockerfile` build, tools profile | one-shot | `.local/fraud` bind mount | explicit CLI run |
+| Service       | Image/source                                   | Ports                      | Persistence               | Health check                                    |
+| ------------- | ---------------------------------------------- | -------------------------- | ------------------------- | ----------------------------------------------- |
+| `client`      | local `client/Dockerfile` build                | `4200:80`                  | none                      | HTTP response on port `80`                      |
+| `server`      | local `server/Dockerfile` build                | `8080:8080`                | none                      | TCP check on configured server port             |
+| `db`          | `postgres:17-alpine`                           | `5432:5432`                | `auronix-local-postgres`  | `pg_isready`                                    |
+| `queue`       | `rabbitmq:4-management`                        | `5672:5672`, `15672:15672` | `auronix-local-rabbitmq`  | `rabbitmq-diagnostics ping` and AMQP port check |
+| `cache`       | `redis:8-alpine`                               | internal `6379`            | `auronix-local-redis`     | `redis-cli ping`                                |
+| `fraud-model` | local `models/Dockerfile` build, tools profile | one-shot                   | `.local/fraud` bind mount | explicit CLI run                                |
 
-The server depends on healthy `db`, `message-br`, and `cache`; the client waits for the server. Redis starts with append-only file persistence enabled through `redis-server --appendonly yes`. The fraud tooling is excluded from normal startup and runs only when explicitly invoked. See the root README for environment variables and the full model bootstrap sequence.
+The server depends on healthy `db`, `queue`, and `cache`; the client waits for the server. Redis starts with append-only file persistence enabled through `redis-server --appendonly yes`. The fraud tooling is excluded from normal startup and runs only when explicitly invoked. See the root README for environment variables and the full model bootstrap sequence.
 
 The backend uses these Compose URLs inside the network:
 
 - PostgreSQL: `jdbc:postgresql://db:5432/auronix`
-- RabbitMQ: `amqp://message-br:5672/`
+- RabbitMQ: `amqp://queue:5672/`
 - Redis: `redis://cache:6379`
 
 ## Container Image
@@ -43,7 +43,7 @@ Local Kustomize validation includes PostgreSQL, RabbitMQ, and Redis in the clust
 
 ```mermaid
 flowchart TD
-    Local[Local Docker Compose] --> LDeps[server db message-br cache]
+    Local[Local Docker Compose] --> LDeps[server db queue cache]
     Kind[Kubernetes local Kind] --> KDeps[server plus in-cluster PostgreSQL RabbitMQ Redis]
     Prod[Production Kubernetes/EKS] --> Server[Auronix workloads]
     Server --> External[(External PostgreSQL RabbitMQ Redis endpoints)]

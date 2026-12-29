@@ -31,6 +31,6 @@ Invoke-HttpOk -Uri "http://localhost:8080/actuator/health" -Name "application he
 Invoke-HttpOk -Uri "http://localhost:8080/actuator/health/liveness" -Name "application liveness"
 Invoke-HttpOk -Uri "http://localhost:8080/actuator/health/readiness" -Name "application readiness"
 Invoke-ContainerCheck -Service "db" -Command @("pg_isready", "-U", "postgres", "-d", "auronix") -Name "postgres readiness"
-Invoke-ContainerCheck -Service "message-br" -Command @("rabbitmq-diagnostics", "-q", "ping") -Name "rabbitmq ping"
-Invoke-ContainerCheck -Service "message-br" -Command @("rabbitmq-diagnostics", "-q", "check_port_connectivity") -Name "rabbitmq port connectivity"
+Invoke-ContainerCheck -Service "queue" -Command @("rabbitmq-diagnostics", "-q", "ping") -Name "rabbitmq ping"
+Invoke-ContainerCheck -Service "queue" -Command @("rabbitmq-diagnostics", "-q", "check_port_connectivity") -Name "rabbitmq port connectivity"
 Invoke-ContainerCheck -Service "cache" -Command @("redis-cli", "ping") -Name "redis ping"

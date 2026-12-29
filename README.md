@@ -67,7 +67,7 @@ The full bootstrap calls the existing `auronix-fraud` CLI for publication and ex
 
 ## Configuration and service health
 
-Local settings live in the root `.env`. The Compose network uses `db`, `message-br`, and `cache` as container hostnames. Java receives the internal JDBC, AMQP, and Redis endpoints; the model job receives PostgreSQL host, database, and publisher credentials; the client build points its browser API URL at the configured local server port. `AURONIX_DATABASE_URL` and `AURONIX_CLIENT_API_URL` are optional overrides; their defaults derive from the database name and server port. Production variables and Kubernetes manifests remain separate.
+Local settings live in the root `.env`. The Compose network uses `db`, `queue`, and `cache` as container hostnames. Java receives the internal JDBC, AMQP, and Redis endpoints; the model job receives PostgreSQL host, database, and publisher credentials; the client build points its browser API URL at the configured local server port. `AURONIX_DATABASE_URL` and `AURONIX_CLIENT_API_URL` are optional overrides; their defaults derive from the database name and server port. Production variables and Kubernetes manifests remain separate.
 
 Check service health and logs:
 
@@ -75,7 +75,7 @@ Check service health and logs:
 docker compose ps
 docker compose logs -f --tail=200
 docker compose exec db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-docker compose exec message-br rabbitmq-diagnostics -q ping
+docker compose exec queue rabbitmq-diagnostics -q ping
 docker compose exec cache redis-cli ping
 ```
 
@@ -83,14 +83,14 @@ The database and broker state use named volumes. PostgreSQL is published on the 
 
 ## Developer commands
 
-| Command | Action |
-| --- | --- |
-| `make up` | Build and start the full local stack, waiting for healthy services |
-| `make down` | Stop containers and preserve named volumes |
-| `make logs` | Follow logs for the local stack |
-| `make fraud-model` | Run generation through active model verification |
-| `make check-local` | Validate Compose and scripts, run offline bootstrap, and run Python tests |
-| `make clean-local-volumes` | **Destructively remove** database and broker volumes |
+| Command                    | Action                                                                    |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `make up`                  | Build and start the full local stack, waiting for healthy services        |
+| `make down`                | Stop containers and preserve named volumes                                |
+| `make logs`                | Follow logs for the local stack                                           |
+| `make fraud-model`         | Run generation through active model verification                          |
+| `make check-local`         | Validate Compose and scripts, run offline bootstrap, and run Python tests |
+| `make clean-local-volumes` | **Destructively remove** database and broker volumes                      |
 
 Equivalent commands include `docker compose up -d --build --wait`, `docker compose down`, and `docker compose logs -f`. The destructive volume command is separate from normal shutdown.
 
