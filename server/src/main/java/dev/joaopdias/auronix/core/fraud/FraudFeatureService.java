@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.core.fraud;
 
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
+
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,7 +15,7 @@ import org.springframework.stereotype.Service;
 
 import dev.joaopdias.auronix.core.account.AccountRepository;
 import dev.joaopdias.auronix.core.account.entities.Account;
-import dev.joaopdias.auronix.models.FraudFeatureSchema;
+import dev.joaopdias.auronix.core.fraud.model.FraudFeatureSchema;
 
 @Service
 public class FraudFeatureService {

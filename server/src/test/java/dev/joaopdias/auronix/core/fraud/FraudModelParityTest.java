@@ -1,11 +1,13 @@
 package dev.joaopdias.auronix.core.fraud;
 
+import dev.joaopdias.auronix.core.fraud.model.FraudModel;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import org.junit.jupiter.api.Test;
 
-import dev.joaopdias.auronix.models.FraudFeatureSchema;
+import dev.joaopdias.auronix.core.fraud.model.FraudFeatureSchema;
 
 class FraudModelParityTest {
     private static final double SCORE_TOLERANCE = 1.0e-12;

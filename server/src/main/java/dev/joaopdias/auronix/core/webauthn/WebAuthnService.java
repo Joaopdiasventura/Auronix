@@ -1,5 +1,13 @@
 package dev.joaopdias.auronix.core.webauthn;
 
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnChallengeOptionsDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnCredentialSummaryDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnVerificationRequestDto;
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnAuthorizationAudit;
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnChallenge;
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnCredential;
+import dev.joaopdias.auronix.core.webauthn.enums.WebAuthnChallengePurpose;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,9 +34,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
-import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
 import dev.joaopdias.auronix.core.transaction.TransactionProducer;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.transaction.events.TransferRequestStateEvent;
@@ -73,14 +81,14 @@ public class WebAuthnService {
     }
 
     @Transactional(readOnly = true)
-    public List<WebAuthnDtos.CredentialSummary> listCredentials(UUID userId) {
+    public List<WebAuthnCredentialSummaryDto> listCredentials(UUID userId) {
         return credentials.findByUser_IdAndRevokedAtIsNullOrderByCreatedAtDesc(userId).stream()
-            .map(WebAuthnDtos.CredentialSummary::from)
+            .map(WebAuthnCredentialSummaryDto::from)
             .toList();
     }
 
     @Transactional
-    public WebAuthnDtos.ChallengeOptions registrationOptions(UUID userId) {
+    public WebAuthnChallengeOptionsDto registrationOptions(UUID userId) {
         User user = users.findById(userId).orElseThrow(() -> notFound("Usuário não encontrado"));
         UserIdentity identity = UserIdentity.builder()
             .name(user.getEmail())
@@ -102,7 +110,7 @@ public class WebAuthnService {
     }
 
     @Transactional
-    public boolean verifyRegistration(UUID userId, WebAuthnDtos.VerificationRequest verification) {
+    public boolean verifyRegistration(UUID userId, WebAuthnVerificationRequestDto verification) {
         WebAuthnChallenge challenge = lockedChallenge(verification.challengeId());
         if (!matches(challenge, userId, WebAuthnChallengePurpose.REGISTRATION, null)) return false;
         if (!consumeIfExpired(challenge)) return false;
@@ -135,7 +143,7 @@ public class WebAuthnService {
 
     private com.yubico.webauthn.RegistrationResult registrationResult(
         WebAuthnChallenge challenge,
-        WebAuthnDtos.VerificationRequest verification
+        WebAuthnVerificationRequestDto verification
     ) {
         try {
             PublicKeyCredentialCreationOptions request = PublicKeyCredentialCreationOptions.fromJson(
@@ -162,7 +170,7 @@ public class WebAuthnService {
     }
 
     @Transactional
-    public WebAuthnDtos.ChallengeOptions authorizationOptions(UUID userId, UUID requestId) {
+    public WebAuthnChallengeOptionsDto authorizationOptions(UUID userId, UUID requestId) {
         FraudTransferRequest request = requests.findByIdAndPayerUserId(requestId, userId)
             .orElseThrow(() -> notFound("Solicitação não encontrada"));
         if (request.getStatus() != FraudTransferStatus.UNDER_REVIEW)
@@ -185,7 +193,7 @@ public class WebAuthnService {
     }
 
     @Transactional
-    public boolean verifyReviewedTransfer(UUID userId, UUID requestId, WebAuthnDtos.VerificationRequest verification) {
+    public boolean verifyReviewedTransfer(UUID userId, UUID requestId, WebAuthnVerificationRequestDto verification) {
         WebAuthnChallenge challenge = lockedChallenge(verification.challengeId());
         if (!matches(challenge, userId, WebAuthnChallengePurpose.TRANSFER_AUTHORIZATION, requestId)) return false;
         FraudTransferRequest request = requests.findForUpdate(requestId).orElseThrow(() -> notFound("Solicitação não encontrada"));
@@ -279,7 +287,7 @@ public class WebAuthnService {
         }
     }
 
-    private WebAuthnDtos.ChallengeOptions saveChallenge(
+    private WebAuthnChallengeOptionsDto saveChallenge(
         User user,
         WebAuthnChallengePurpose purpose,
         FraudTransferRequest request,
@@ -301,7 +309,7 @@ public class WebAuthnService {
         challenges.save(challenge);
         try {
             JsonNode options = objectMapper.readTree(publicOptions);
-            return new WebAuthnDtos.ChallengeOptions(challenge.getId(), options);
+            return new WebAuthnChallengeOptionsDto(challenge.getId(), options);
         } catch (JacksonException exception) {
             throw new IllegalStateException("WebAuthn options could not be serialized", exception);
         }

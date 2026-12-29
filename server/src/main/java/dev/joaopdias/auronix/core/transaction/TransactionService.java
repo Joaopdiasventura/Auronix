@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.core.transaction;
 
+import dev.joaopdias.auronix.core.fraud.dto.FraudTransferRequestResponseDto;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +28,9 @@ import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionStatus;
 import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionType;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.transaction.events.TransactionCompletedEvent;
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequestResponseDto;
-import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
 
 @Service
 public class TransactionService {

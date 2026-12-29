@@ -1,4 +1,4 @@
-package dev.joaopdias.auronix.models;
+package dev.joaopdias.auronix.core.fraud.model;
 
 import java.util.List;
 

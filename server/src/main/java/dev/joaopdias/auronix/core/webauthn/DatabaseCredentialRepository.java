@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.core.webauthn;
 
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnCredential;
+
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;

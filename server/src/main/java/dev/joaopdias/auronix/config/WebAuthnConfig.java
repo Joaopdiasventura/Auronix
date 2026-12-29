@@ -1,4 +1,4 @@
-package dev.joaopdias.auronix.core.webauthn;
+package dev.joaopdias.auronix.config;
 
 import java.util.Arrays;
 import java.util.Set;

@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.core.fraud;
 
+import dev.joaopdias.auronix.core.fraud.model.FraudModel;
+
 import java.util.List;
 import java.util.Map;
 import java.nio.charset.StandardCharsets;
@@ -16,7 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import dev.joaopdias.auronix.models.FraudFeatureSchema;
+import dev.joaopdias.auronix.core.fraud.model.FraudFeatureSchema;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;

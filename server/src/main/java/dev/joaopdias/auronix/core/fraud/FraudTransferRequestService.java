@@ -1,5 +1,10 @@
 package dev.joaopdias.auronix.core.fraud;
 
+import dev.joaopdias.auronix.core.fraud.dto.FraudTransferRequestResponseDto;
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.enums.FraudDecisionResult;
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
+
 import java.time.Instant;
 import java.util.UUID;
 

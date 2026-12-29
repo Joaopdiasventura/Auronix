@@ -35,9 +35,9 @@ import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionStatus;
 import dev.joaopdias.auronix.core.transaction.enums.LedgerTransactionType;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.transaction.events.TransactionCompletedEvent;
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
-import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
 import dev.joaopdias.auronix.core.user.entities.User;
 
 @ExtendWith(MockitoExtension.class)

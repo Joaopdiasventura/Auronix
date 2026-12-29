@@ -17,14 +17,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import dev.joaopdias.auronix.core.fraud.FraudDecision;
-import dev.joaopdias.auronix.core.fraud.FraudDecisionResult;
-import dev.joaopdias.auronix.core.fraud.FraudModel;
+import dev.joaopdias.auronix.core.fraud.enums.FraudDecisionResult;
+import dev.joaopdias.auronix.core.fraud.model.FraudModel;
 import dev.joaopdias.auronix.core.fraud.FraudModelUnavailableException;
 import dev.joaopdias.auronix.core.fraud.FraudScoringService;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestService;
 import dev.joaopdias.auronix.core.fraud.FraudTransferWorkflowService;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
-import dev.joaopdias.auronix.models.FraudFeatureSchema;
+import dev.joaopdias.auronix.core.fraud.model.FraudFeatureSchema;
 import dev.joaopdias.auronix.shared.messaging.IdempotentMessageService;
 
 @ExtendWith(MockitoExtension.class)

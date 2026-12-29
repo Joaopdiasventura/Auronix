@@ -1,9 +1,11 @@
-package dev.joaopdias.auronix.core.webauthn;
+package dev.joaopdias.auronix.core.webauthn.entities;
+
+import dev.joaopdias.auronix.core.webauthn.enums.WebAuthnChallengePurpose;
 
 import java.time.Instant;
 import java.util.UUID;
 
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
 import dev.joaopdias.auronix.core.user.entities.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

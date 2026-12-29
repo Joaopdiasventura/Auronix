@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.core.fraud;
 
+import dev.joaopdias.auronix.core.fraud.model.FraudModel;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

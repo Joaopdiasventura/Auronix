@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 import dev.joaopdias.auronix.config.RabbitNames;
 import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.fraud.FraudDecision;
-import dev.joaopdias.auronix.core.fraud.FraudDecisionResult;
+import dev.joaopdias.auronix.core.fraud.enums.FraudDecisionResult;
 import dev.joaopdias.auronix.core.fraud.FraudModelUnavailableException;
 import dev.joaopdias.auronix.core.fraud.FraudScoringService;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestService;

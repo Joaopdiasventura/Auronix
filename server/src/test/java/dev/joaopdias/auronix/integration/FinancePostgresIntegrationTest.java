@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.integration;
 
+import dev.joaopdias.auronix.core.fraud.dto.FraudTransferRequestResponseDto;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -37,12 +39,11 @@ import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.user.UserRepository;
 import dev.joaopdias.auronix.core.user.entities.User;
 import dev.joaopdias.auronix.core.fraud.FraudModelRegistry;
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequestResponseDto;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestService;
-import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
-import dev.joaopdias.auronix.models.FraudFeatureSchema;
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
+import dev.joaopdias.auronix.core.fraud.model.FraudFeatureSchema;
 import tools.jackson.databind.ObjectMapper;
 import dev.joaopdias.auronix.shared.messaging.ProcessedEventRepository;
 import dev.joaopdias.auronix.shared.outbox.OutboxEventRepository;

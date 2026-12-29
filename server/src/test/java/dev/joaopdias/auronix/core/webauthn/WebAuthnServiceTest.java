@@ -1,5 +1,12 @@
 package dev.joaopdias.auronix.core.webauthn;
 
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnChallengeOptionsDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnVerificationRequestDto;
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnAuthorizationAudit;
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnChallenge;
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnCredential;
+import dev.joaopdias.auronix.core.webauthn.enums.WebAuthnChallengePurpose;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
@@ -40,9 +47,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
 import dev.joaopdias.auronix.core.account.entities.Account;
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequest;
+import dev.joaopdias.auronix.core.fraud.entities.FraudTransferRequest;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestRepository;
-import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
 import dev.joaopdias.auronix.core.transaction.TransactionProducer;
 import dev.joaopdias.auronix.core.user.UserRepository;
 import dev.joaopdias.auronix.core.user.entities.User;
@@ -89,7 +96,7 @@ class WebAuthnServiceTest {
         when(challenges.findForUpdate(challenge.getId())).thenReturn(Optional.of(challenge));
 
         boolean result = service.verifyReviewedTransfer(PAYER_ID, REQUEST_ID,
-            new WebAuthnDtos.VerificationRequest(challenge.getId(), null));
+            new WebAuthnVerificationRequestDto(challenge.getId(), null));
 
         assertThat(result).isFalse();
         verify(requests, never()).findForUpdate(REQUEST_ID);
@@ -103,7 +110,7 @@ class WebAuthnServiceTest {
         when(challenges.findForUpdate(challenge.getId())).thenReturn(Optional.of(challenge));
 
         boolean result = service.verifyReviewedTransfer(PAYER_ID, REQUEST_ID,
-            new WebAuthnDtos.VerificationRequest(challenge.getId(), null));
+            new WebAuthnVerificationRequestDto(challenge.getId(), null));
 
         assertThat(result).isFalse();
         verify(requests, never()).findForUpdate(REQUEST_ID);
@@ -121,7 +128,7 @@ class WebAuthnServiceTest {
         when(requests.findForUpdate(REQUEST_ID)).thenReturn(Optional.of(request));
 
         boolean result = service.verifyReviewedTransfer(PAYER_ID, REQUEST_ID,
-            new WebAuthnDtos.VerificationRequest(challenge.getId(), null));
+            new WebAuthnVerificationRequestDto(challenge.getId(), null));
 
         assertThat(result).isFalse();
         assertThat(challenge.getConsumedAt()).isNotNull();
@@ -138,7 +145,7 @@ class WebAuthnServiceTest {
         when(requests.findForUpdate(REQUEST_ID)).thenReturn(Optional.of(request));
 
         boolean result = service.verifyReviewedTransfer(PAYER_ID, REQUEST_ID,
-            new WebAuthnDtos.VerificationRequest(challenge.getId(), null));
+            new WebAuthnVerificationRequestDto(challenge.getId(), null));
 
         assertThat(result).isFalse();
         assertThat(challenge.getConsumedAt()).isNotNull();
@@ -229,7 +236,7 @@ class WebAuthnServiceTest {
         lenient().when(requests.findForUpdate(REQUEST_ID)).thenReturn(Optional.of(request));
         WebAuthnService verifiedService = new WebAuthnService(verifiedRelyingParty, users, requests, credentials,
             challenges, auditRepository, transactionProducer, new ObjectMapper());
-        WebAuthnDtos.ChallengeOptions options = verifiedService.authorizationOptions(PAYER_ID, REQUEST_ID);
+        WebAuthnChallengeOptionsDto options = verifiedService.authorizationOptions(PAYER_ID, REQUEST_ID);
         WebAuthnChallenge challenge = storedChallenges.get(options.challengeId());
 
         byte[] authenticatorData = authenticatorData(authenticatorRpId, flags, 1);
@@ -250,7 +257,7 @@ class WebAuthnServiceTest {
                 encode(authenticatorData), encode(signature), encode(userHandle));
 
         boolean accepted = verifiedService.verifyReviewedTransfer(PAYER_ID, verificationRequestId,
-            new WebAuthnDtos.VerificationRequest(options.challengeId(), new ObjectMapper().readTree(assertionJson)));
+            new WebAuthnVerificationRequestDto(options.challengeId(), new ObjectMapper().readTree(assertionJson)));
 
         if (accepted) {
             assertThat(request.getStatus()).isEqualTo(FraudTransferStatus.AUTHORIZED_FOR_SETTLEMENT);

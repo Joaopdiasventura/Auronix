@@ -1,5 +1,9 @@
 package dev.joaopdias.auronix.core.webauthn;
 
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnChallengeOptionsDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnCredentialSummaryDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnVerificationRequestDto;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -27,12 +31,12 @@ public class WebAuthnController {
     }
 
     @GetMapping("/credentials")
-    public List<WebAuthnDtos.CredentialSummary> credentials(@AuthenticationPrincipal AuthenticatedUser user) {
+    public List<WebAuthnCredentialSummaryDto> credentials(@AuthenticationPrincipal AuthenticatedUser user) {
         return webAuthnService.listCredentials(user.id());
     }
 
     @PostMapping("/registration/options")
-    public WebAuthnDtos.ChallengeOptions registrationOptions(@AuthenticationPrincipal AuthenticatedUser user) {
+    public WebAuthnChallengeOptionsDto registrationOptions(@AuthenticationPrincipal AuthenticatedUser user) {
         return webAuthnService.registrationOptions(user.id());
     }
 
@@ -40,7 +44,7 @@ public class WebAuthnController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verifyRegistration(
         @AuthenticationPrincipal AuthenticatedUser user,
-        @RequestBody @Valid WebAuthnDtos.VerificationRequest verification
+        @RequestBody @Valid WebAuthnVerificationRequestDto verification
     ) {
         if (!webAuthnService.verifyRegistration(user.id(), verification))
             throw new org.springframework.web.server.ResponseStatusException(

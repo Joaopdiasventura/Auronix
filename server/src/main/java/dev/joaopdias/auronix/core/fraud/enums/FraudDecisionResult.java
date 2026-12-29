@@ -1,4 +1,4 @@
-package dev.joaopdias.auronix.core.fraud;
+package dev.joaopdias.auronix.core.fraud.enums;
 
 public enum FraudDecisionResult {
     APPROVE_FOR_SETTLEMENT,

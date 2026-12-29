@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.core.transaction;
 
+import dev.joaopdias.auronix.core.fraud.dto.FraudTransferRequestResponseDto;
+
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -18,9 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.joaopdias.auronix.core.transaction.dto.CreateTransferDto;
 import dev.joaopdias.auronix.core.transaction.dto.TransactionResponseDto;
 import dev.joaopdias.auronix.shared.security.AuthenticatedUser;
-import dev.joaopdias.auronix.core.fraud.FraudTransferRequestResponseDto;
 import dev.joaopdias.auronix.core.fraud.FraudTransferRequestService;
-import dev.joaopdias.auronix.core.fraud.FraudTransferStatus;
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
 import jakarta.validation.Valid;
 
 @RestController

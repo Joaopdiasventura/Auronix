@@ -1,5 +1,9 @@
 package dev.joaopdias.auronix.core.webauthn;
 
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnChallengeOptionsDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnVerificationRequestDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnVerificationResultDto;
+
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -23,7 +27,7 @@ public class TransferWebAuthnController {
     }
 
     @PostMapping("/options")
-    public WebAuthnDtos.ChallengeOptions options(
+    public WebAuthnChallengeOptionsDto options(
         @AuthenticationPrincipal AuthenticatedUser user,
         @PathVariable UUID requestId
     ) {
@@ -31,15 +35,15 @@ public class TransferWebAuthnController {
     }
 
     @PostMapping("/verify")
-    public WebAuthnDtos.VerificationResult verify(
+    public WebAuthnVerificationResultDto verify(
         @AuthenticationPrincipal AuthenticatedUser user,
         @PathVariable UUID requestId,
-        @RequestBody @Valid WebAuthnDtos.VerificationRequest verification
+        @RequestBody @Valid WebAuthnVerificationRequestDto verification
     ) {
         if (!webAuthnService.verifyReviewedTransfer(user.id(), requestId, verification))
             throw new org.springframework.web.server.ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "A autorização não foi confirmada. Solicite uma nova tentativa."
             );
-        return new WebAuthnDtos.VerificationResult("AUTHORIZED_FOR_SETTLEMENT", requestId);
+        return new WebAuthnVerificationResultDto("AUTHORIZED_FOR_SETTLEMENT", requestId);
     }
 }

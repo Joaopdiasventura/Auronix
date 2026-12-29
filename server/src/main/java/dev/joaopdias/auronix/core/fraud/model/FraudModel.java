@@ -1,8 +1,7 @@
-package dev.joaopdias.auronix.core.fraud;
+package dev.joaopdias.auronix.core.fraud.model;
 
 import java.util.List;
 
-import dev.joaopdias.auronix.models.FraudFeatureSchema;
 
 public record FraudModel(
     String modelVersion,

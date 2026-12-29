@@ -1,4 +1,6 @@
-package dev.joaopdias.auronix.core.fraud;
+package dev.joaopdias.auronix.core.fraud.entities;
+
+import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
 
 import java.time.Instant;
 import java.util.UUID;

@@ -1,5 +1,7 @@
 package dev.joaopdias.auronix.core.webauthn;
 
+import dev.joaopdias.auronix.core.webauthn.entities.WebAuthnChallenge;
+
 import java.util.Optional;
 import java.util.UUID;
 

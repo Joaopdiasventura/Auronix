@@ -1,4 +1,4 @@
-package dev.joaopdias.auronix.core.webauthn;
+package dev.joaopdias.auronix.core.webauthn.entities;
 
 import java.time.Instant;
 import java.util.UUID;
