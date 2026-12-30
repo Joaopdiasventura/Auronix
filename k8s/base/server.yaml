@@ -103,6 +103,16 @@ spec:
                 configMapKeyRef:
                   name: auronix-config
                   key: REDIS_URL
+            - name: REDIS_CONNECT_TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: REDIS_CONNECT_TIMEOUT
+            - name: REDIS_TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: REDIS_TIMEOUT
             - name: CLIENT_URLS
               valueFrom:
                 configMapKeyRef:
@@ -130,6 +140,41 @@ spec:
                 configMapKeyRef:
                   name: auronix-config
                   key: COOKIE_SAME_SITE
+            - name: LOGIN_RATE_LIMIT_ACCOUNT_MAX_ATTEMPTS
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: LOGIN_RATE_LIMIT_ACCOUNT_MAX_ATTEMPTS
+            - name: LOGIN_RATE_LIMIT_ACCOUNT_WINDOW
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: LOGIN_RATE_LIMIT_ACCOUNT_WINDOW
+            - name: LOGIN_RATE_LIMIT_IP_MAX_ATTEMPTS
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: LOGIN_RATE_LIMIT_IP_MAX_ATTEMPTS
+            - name: LOGIN_RATE_LIMIT_IP_WINDOW
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: LOGIN_RATE_LIMIT_IP_WINDOW
+            - name: ACCOUNT_CREATION_RATE_LIMIT_IP_MAX_ATTEMPTS
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: ACCOUNT_CREATION_RATE_LIMIT_IP_MAX_ATTEMPTS
+            - name: ACCOUNT_CREATION_RATE_LIMIT_IP_WINDOW
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: ACCOUNT_CREATION_RATE_LIMIT_IP_WINDOW
+            - name: TRUSTED_PROXY_CIDRS
+              valueFrom:
+                configMapKeyRef:
+                  name: auronix-config
+                  key: TRUSTED_PROXY_CIDRS
             - name: JPA_DDL_AUTO
               valueFrom:
                 configMapKeyRef:

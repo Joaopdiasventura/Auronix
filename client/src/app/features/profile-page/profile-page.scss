@@ -37,6 +37,8 @@
 .credential-list__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--color-stroke); border-radius: var(--radius-md); }
 .credential-list__item span { display: grid; gap: 0.25rem; }
 .credential-list__item small { color: var(--color-text-muted); }
+.credential-registration { display: grid; gap: 0.85rem; max-width: 28rem; }
+.credential-registration__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
 
 .profile-form__copy {
 }

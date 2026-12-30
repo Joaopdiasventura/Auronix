@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { UserService } from '../../core/services/user/user.service';
 import { WebAuthnService } from '../../core/services/webauthn/webauthn.service';
+import { WebAuthnBrowserService } from '../../core/services/webauthn/webauthn-browser.service';
 import { ProfilePage } from './profile-page';
 
 const axe = configureAxe({
@@ -52,6 +53,10 @@ describe('ProfilePage', () => {
     verifyRegistration: vi.fn(),
     revokeCredential: vi.fn(),
   };
+  const webAuthnBrowser = {
+    supportsWebAuthn: vi.fn(() => true),
+    createCredential: vi.fn(),
+  };
 
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
@@ -61,6 +66,7 @@ describe('ProfilePage', () => {
         { provide: AuthService, useValue: authService },
         { provide: UserService, useValue: userService },
         { provide: WebAuthnService, useValue: webAuthnService },
+        { provide: WebAuthnBrowserService, useValue: webAuthnBrowser },
       ],
     }).compileComponents();
 
@@ -96,6 +102,7 @@ describe('ProfilePage', () => {
     userService.logout.mockReturnValue(of(void 0));
     userService.update.mockReturnValue(of(void 0));
     webAuthnService.findCredentials.mockReturnValue(of([]));
+    webAuthnBrowser.supportsWebAuthn.mockReturnValue(true);
   });
 
   it('renders the account data', async () => {
@@ -196,6 +203,31 @@ describe('ProfilePage', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Não foi possível atualizar o perfil',
     );
+  });
+
+  it('requires the current password for passkey enrollment and clears it after rejection', async () => {
+    webAuthnService.registrationOptions.mockReturnValue(
+      throwError(() => ({ status: 401, error: { message: 'Email ou senha inválidos' } })),
+    );
+
+    await createComponent();
+    const openButton = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('Cadastrar chave de acesso'));
+    openButton?.click();
+    fixture.detectChanges();
+
+    fillInput('credential-current-password', 'Password1!');
+    const registrationForm = fixture.nativeElement.querySelector('.credential-registration') as HTMLFormElement;
+    registrationForm.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(webAuthnService.registrationOptions).toHaveBeenCalledWith('Password1!');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Senha incorreta. Confira sua senha atual e tente novamente.',
+    );
+    expect(fixture.nativeElement.querySelector('.credential-registration')).toBeNull();
   });
 
   it('logs out the current user and redirects to the login page', async () => {

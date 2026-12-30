@@ -1,6 +1,8 @@
 package dev.joaopdias.auronix.core.user;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -32,7 +34,12 @@ import dev.joaopdias.auronix.core.user.dto.LoginUserDto;
 import dev.joaopdias.auronix.core.user.dto.UpdateUserDto;
 import dev.joaopdias.auronix.core.user.dto.UserResponseDto;
 import dev.joaopdias.auronix.shared.security.AuthenticatedUser;
+import dev.joaopdias.auronix.shared.security.ClientIpResolver;
+import dev.joaopdias.auronix.shared.security.DistributedRateLimitService;
 import dev.joaopdias.auronix.shared.services.SecurityService;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 @WebMvcTest(UserController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -45,6 +52,15 @@ class UserControllerTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private DistributedRateLimitService rateLimitService;
+
+    @MockitoBean
+    private ClientIpResolver clientIpResolver;
+
+    @MockitoBean
+    private CsrfTokenRepository csrfTokenRepository;
 
     @MockitoBean
     private SecurityService securityService;
@@ -90,6 +106,37 @@ class UserControllerTest {
             .andExpect(status().isOk())
             .andExpect(cookie().value("access_token", "login-token"))
             .andExpect(jsonPath("$.id").value(USER_ID.toString()));
+    }
+
+    @Test
+    void loginRateLimitRunsBeforeCredentialVerificationAndReturnsRetryAfter() throws Exception {
+        when(clientIpResolver.resolve(any())).thenReturn("198.51.100.20");
+        doThrow(new RateLimitResponseException("60"))
+            .when(rateLimitService).checkLogin("joao@example.com", "198.51.100.20");
+
+        mockMvc.perform(post("/user/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"joao@example.com\",\"password\":\"Password1!\"}"))
+            .andExpect(status().isTooManyRequests())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("Retry-After", "60"));
+
+        verify(userService, org.mockito.Mockito.never()).login(any(LoginUserDto.class));
+    }
+
+    @Test
+    void accountCreationRateLimitRunsBeforeAccountCreation() throws Exception {
+        when(clientIpResolver.resolve(any())).thenReturn("198.51.100.21");
+        when(userService.create(any(CreateUserDto.class))).thenReturn(authResponse("created-token"));
+
+        mockMvc.perform(post("/user")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"joao@example.com\",\"name\":\"Joao\",\"password\":\"Password1!\"}"))
+            .andExpect(status().isOk());
+
+        var order = inOrder(rateLimitService, userService);
+        order.verify(rateLimitService).checkRegistration("198.51.100.21");
+        order.verify(userService).create(any(CreateUserDto.class));
     }
 
     @Test
@@ -164,5 +211,19 @@ class UserControllerTest {
 
     private static UsernamePasswordAuthenticationToken authenticationToken() {
         return new UsernamePasswordAuthenticationToken(new AuthenticatedUser(USER_ID), null, List.of());
+    }
+
+    private static final class RateLimitResponseException extends ResponseStatusException {
+        private final org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+
+        private RateLimitResponseException(String retryAfter) {
+            super(HttpStatus.TOO_MANY_REQUESTS, "Tente novamente.");
+            headers.set("Retry-After", retryAfter);
+        }
+
+        @Override
+        public org.springframework.http.HttpHeaders getHeaders() {
+            return headers;
+        }
     }
 }

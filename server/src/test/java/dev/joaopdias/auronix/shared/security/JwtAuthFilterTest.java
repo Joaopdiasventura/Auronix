@@ -38,6 +38,8 @@ class JwtAuthFilterTest {
     void setUp() {
         filter = new JwtAuthFilter();
         ReflectionTestUtils.setField(filter, "securityService", securityService);
+        ReflectionTestUtils.setField(filter, "secureCookie", true);
+        ReflectionTestUtils.setField(filter, "cookieSameSite", "Strict");
         SecurityContextHolder.clearContext();
     }
 
@@ -89,6 +91,7 @@ class JwtAuthFilterTest {
         assertThat(response.getContentAsString()).isEqualTo("{\"message\":\"Faça login novamente.\"}");
         assertThat(response.getContentType()).isEqualTo("application/json");
         assertThat(response.getHeader("Set-Cookie")).contains("access_token=", "Max-Age=0");
+        assertThat(response.getHeader("Set-Cookie")).contains("HttpOnly", "Secure", "SameSite=Strict");
         assertThat(chain.getRequest()).isNull();
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }

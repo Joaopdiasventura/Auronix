@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseCookie;
@@ -24,6 +25,12 @@ import jakarta.servlet.http.HttpServletResponse;
 public class JwtAuthFilter extends OncePerRequestFilter {
     @Autowired
     private SecurityService securityService;
+
+    @Value("${security.cookie.secure:false}")
+    private boolean secureCookie;
+
+    @Value("${security.cookie.same-site:Strict}")
+    private String cookieSameSite;
 
     @Override
     protected void doFilterInternal(
@@ -54,6 +61,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             SecurityContextHolder.clearContext();
             ResponseCookie cookie = ResponseCookie.from("access_token", "")
                 .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite(cookieSameSite)
                 .path("/")
                 .maxAge(0)
                 .build();

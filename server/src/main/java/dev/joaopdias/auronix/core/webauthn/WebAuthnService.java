@@ -42,6 +42,7 @@ import dev.joaopdias.auronix.core.transaction.events.CreateTransferEvent;
 import dev.joaopdias.auronix.core.transaction.events.TransferRequestStateEvent;
 import dev.joaopdias.auronix.core.user.UserRepository;
 import dev.joaopdias.auronix.core.user.entities.User;
+import dev.joaopdias.auronix.shared.services.SecurityService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -53,6 +54,7 @@ public class WebAuthnService {
 
     private final RelyingParty relyingParty;
     private final UserRepository users;
+    private final SecurityService securityService;
     private final FraudTransferRequestRepository requests;
     private final WebAuthnCredentialRepository credentials;
     private final WebAuthnChallengeRepository challenges;
@@ -63,6 +65,7 @@ public class WebAuthnService {
     public WebAuthnService(
         RelyingParty relyingParty,
         UserRepository users,
+        SecurityService securityService,
         FraudTransferRequestRepository requests,
         WebAuthnCredentialRepository credentials,
         WebAuthnChallengeRepository challenges,
@@ -72,6 +75,7 @@ public class WebAuthnService {
     ) {
         this.relyingParty = relyingParty;
         this.users = users;
+        this.securityService = securityService;
         this.requests = requests;
         this.credentials = credentials;
         this.challenges = challenges;
@@ -88,8 +92,11 @@ public class WebAuthnService {
     }
 
     @Transactional
-    public WebAuthnChallengeOptionsDto registrationOptions(UUID userId) {
+    public WebAuthnChallengeOptionsDto registrationOptions(UUID userId, String currentPassword) {
         User user = users.findById(userId).orElseThrow(() -> notFound("Usuário não encontrado"));
+        if (!securityService.matchesPassword(currentPassword, user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email ou senha inválidos");
+        }
         UserIdentity identity = UserIdentity.builder()
             .name(user.getEmail())
             .displayName(user.getName())

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 
 export interface WebAuthnChallengeOptions {
   challengeId: string;
@@ -15,6 +15,13 @@ export interface WebAuthnCredentialSummary {
   lastUsedAt: string | null;
 }
 
+export class WebAuthnRequiresHttpsError extends Error {
+  public constructor() {
+    super('O cadastro de chave de acesso exige uma conexão HTTPS.');
+    this.name = 'WebAuthnRequiresHttpsError';
+  }
+}
+
 declare const API_URL: string;
 
 @Injectable({ providedIn: 'root' })
@@ -26,8 +33,11 @@ export class WebAuthnService {
     return this.http.get<WebAuthnCredentialSummary[]>(`${this.apiUrl}/credentials`);
   }
 
-  public registrationOptions(): Observable<WebAuthnChallengeOptions> {
-    return this.http.post<WebAuthnChallengeOptions>(`${this.apiUrl}/registration/options`, {});
+  public registrationOptions(currentPassword: string): Observable<WebAuthnChallengeOptions> {
+    if (new URL(API_URL, globalThis.location.origin).protocol !== 'https:') {
+      return throwError(() => new WebAuthnRequiresHttpsError());
+    }
+    return this.http.post<WebAuthnChallengeOptions>(`${this.apiUrl}/registration/options`, { password: currentPassword });
   }
 
   public verifyRegistration(challengeId: string, credential: Record<string, unknown>): Observable<void> {

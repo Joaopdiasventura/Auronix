@@ -9,7 +9,11 @@ import { formatCurrency } from '../../shared/utils/format-currency';
 import { formatDateTime } from '../../shared/utils/format-date-time';
 import { httpErrorMessage } from '../../shared/utils/http-error-message';
 import { firstValueFrom } from 'rxjs';
-import { WebAuthnCredentialSummary, WebAuthnService } from '../../core/services/webauthn/webauthn.service';
+import {
+  WebAuthnCredentialSummary,
+  WebAuthnRequiresHttpsError,
+  WebAuthnService,
+} from '../../core/services/webauthn/webauthn.service';
 import { WebAuthnBrowserService } from '../../core/services/webauthn/webauthn-browser.service';
 
 interface ProfileFormValue {
@@ -39,6 +43,8 @@ export class ProfilePage {
   protected readonly credentialMessage = signal<string | null>(null);
   protected readonly credentials = signal<WebAuthnCredentialSummary[]>([]);
   protected readonly isRegisteringCredential = signal(false);
+  protected readonly isCredentialPasswordFormOpen = signal(false);
+  protected readonly credentialPasswordValue = signal({ password: '' });
   protected readonly revokingCredentialId = signal<string | null>(null);
   protected readonly user = this.authService.data;
   protected readonly account = this.authService.account;
@@ -57,6 +63,9 @@ export class ProfilePage {
     required(schema.email, { message: 'Digite um e-mail' });
     email(schema.email, { message: 'Digite um e-mail válido' });
   });
+  protected readonly credentialPasswordForm = form(this.credentialPasswordValue, (schema) => {
+    required(schema.password, { message: 'Digite sua senha atual' });
+  });
   protected readonly userCreatedAt = computed(() => {
     const createdAt = this.user()?.createdAt;
     return createdAt ? formatDateTime(createdAt) : '-';
@@ -70,31 +79,59 @@ export class ProfilePage {
     return formatDateTime(value);
   }
 
-  public async registerCredential(): Promise<void> {
+  public async registerCredential(event: Event): Promise<void> {
+    event.preventDefault();
     if (this.isRegisteringCredential()) return;
+    if (this.credentialPasswordForm().invalid()) return;
+
+    if (!this.credentialPasswordValue().password) return;
     this.credentialError.set(null);
     this.credentialMessage.set(null);
     if (!this.webAuthnBrowser.supportsWebAuthn()) {
+      this.clearCredentialPassword();
+      this.isCredentialPasswordFormOpen.set(false);
       this.credentialError.set('Este navegador não consegue cadastrar uma chave de acesso. Tente em outro navegador ou dispositivo.');
       return;
     }
 
     this.isRegisteringCredential.set(true);
     try {
-      const options = await firstValueFrom(this.webAuthnService.registrationOptions());
+      const optionsRequest = firstValueFrom(
+        this.webAuthnService.registrationOptions(this.credentialPasswordValue().password),
+      );
+      this.clearCredentialPassword();
+      const options = await optionsRequest;
       const credential = await this.webAuthnBrowser.createCredential(options);
       await firstValueFrom(this.webAuthnService.verifyRegistration(options.challengeId, credential));
       this.credentialMessage.set('Chave de acesso cadastrada. Ela pode confirmar transferências em revisão.');
       this.loadCredentials();
     } catch (error: unknown) {
-      if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
+      if (error instanceof WebAuthnRequiresHttpsError) {
+        this.credentialError.set(error.message);
+      } else if (this.isIncorrectPassword(error)) {
+        this.credentialError.set('Senha incorreta. Confira sua senha atual e tente novamente.');
+      } else if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
         this.credentialError.set('O cadastro da chave foi cancelado.');
       } else {
-        this.credentialError.set(httpErrorMessage(error, 'Não foi possível cadastrar a chave de acesso.'));
+        const responseBody = this.responseBody(error);
+        this.credentialError.set(httpErrorMessage(responseBody, 'Não foi possível cadastrar a chave de acesso.'));
       }
     } finally {
+      this.clearCredentialPassword();
+      this.isCredentialPasswordFormOpen.set(false);
       this.isRegisteringCredential.set(false);
     }
+  }
+
+  public openCredentialPasswordForm(): void {
+    this.credentialError.set(null);
+    this.credentialPasswordValue.set({ password: '' });
+    this.isCredentialPasswordFormOpen.set(true);
+  }
+
+  public cancelCredentialRegistration(): void {
+    this.clearCredentialPassword();
+    this.isCredentialPasswordFormOpen.set(false);
   }
 
   public revokeCredential(credentialId: string): void {
@@ -120,6 +157,18 @@ export class ProfilePage {
       next: (credentials) => this.credentials.set(credentials),
       error: ({ error }) => this.credentialError.set(httpErrorMessage(error, 'Não foi possível carregar as chaves de acesso.')),
     });
+  }
+
+  private clearCredentialPassword(): void {
+    this.credentialPasswordValue.set({ password: '' });
+  }
+
+  private isIncorrectPassword(error: unknown): boolean {
+    return typeof error === 'object' && error !== null && 'status' in error && error.status === 401;
+  }
+
+  private responseBody(error: unknown): unknown {
+    return typeof error === 'object' && error !== null && 'error' in error ? error.error : error;
   }
 
   public logout(): void {

@@ -1,6 +1,7 @@
 package dev.joaopdias.auronix.core.webauthn;
 
 import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnChallengeOptionsDto;
+import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnRegistrationOptionsRequestDto;
 import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnCredentialSummaryDto;
 import dev.joaopdias.auronix.core.webauthn.dto.WebAuthnVerificationRequestDto;
 
@@ -36,8 +37,11 @@ public class WebAuthnController {
     }
 
     @PostMapping("/registration/options")
-    public WebAuthnChallengeOptionsDto registrationOptions(@AuthenticationPrincipal AuthenticatedUser user) {
-        return webAuthnService.registrationOptions(user.id());
+    public WebAuthnChallengeOptionsDto registrationOptions(
+        @AuthenticationPrincipal AuthenticatedUser user,
+        @RequestBody @Valid WebAuthnRegistrationOptionsRequestDto request
+    ) {
+        return webAuthnService.registrationOptions(user.id(), request.password());
     }
 
     @PostMapping("/registration/verify")

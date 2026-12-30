@@ -115,19 +115,21 @@ class UserServiceTest {
     }
 
     @Test
-    void loginThrowsBadRequestWhenEmailDoesNotExist() {
+    void unknownUserAndWrongPasswordReturnTheSameGenericLoginFailure() {
         when(userRepository.findByEmail("missing@example.com")).thenReturn(null);
 
-        assertInvalidCredentials(() -> userService.login(new LoginUserDto("missing@example.com", "Password1!")));
+        ResponseStatusException unknownUser = invalidCredentials(
+            () -> userService.login(new LoginUserDto("missing@example.com", "Password1!"))
+        );
         verify(securityService, never()).matchesPassword(any(), any());
-    }
-
-    @Test
-    void loginThrowsBadRequestWhenPasswordDoesNotMatch() {
         when(userRepository.findByEmail("joao@example.com")).thenReturn(user);
         when(securityService.matchesPassword("Wrong1!", "hashed-password")).thenReturn(false);
 
-        assertInvalidCredentials(() -> userService.login(new LoginUserDto("joao@example.com", "Wrong1!")));
+        ResponseStatusException wrongPassword = invalidCredentials(
+            () -> userService.login(new LoginUserDto("joao@example.com", "Wrong1!"))
+        );
+        assertThat(unknownUser.getReason()).isEqualTo(wrongPassword.getReason());
+        assertThat(unknownUser.getReason()).isEqualTo("Email ou senha inválidos");
         verify(securityService, never()).createJwt(any());
     }
 
@@ -221,11 +223,14 @@ class UserServiceTest {
         verify(userRepository).delete(user);
     }
 
-    private static void assertInvalidCredentials(Runnable action) {
-        assertThatThrownBy(action::run)
-            .isInstanceOf(ResponseStatusException.class)
-            .extracting("statusCode")
-            .isEqualTo(HttpStatus.BAD_REQUEST);
+    private static ResponseStatusException invalidCredentials(Runnable action) {
+        try {
+            action.run();
+            throw new AssertionError("Expected invalid credentials to be rejected");
+        } catch (ResponseStatusException exception) {
+            assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            return exception;
+        }
     }
 
     private static User user(String email, String name, String password) {

@@ -53,6 +53,7 @@ import dev.joaopdias.auronix.core.fraud.enums.FraudTransferStatus;
 import dev.joaopdias.auronix.core.transaction.TransactionProducer;
 import dev.joaopdias.auronix.core.user.UserRepository;
 import dev.joaopdias.auronix.core.user.entities.User;
+import dev.joaopdias.auronix.shared.services.SecurityService;
 import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,6 +66,7 @@ class WebAuthnServiceTest {
 
     @Mock private RelyingParty relyingParty;
     @Mock private UserRepository users;
+    @Mock private SecurityService securityService;
     @Mock private FraudTransferRequestRepository requests;
     @Mock private WebAuthnCredentialRepository credentials;
     @Mock private WebAuthnChallengeRepository challenges;
@@ -76,8 +78,50 @@ class WebAuthnServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new WebAuthnService(relyingParty, users, requests, credentials, challenges,
+        service = new WebAuthnService(relyingParty, users, securityService, requests, credentials, challenges,
             auditRepository, transactionProducer, objectMapper);
+    }
+
+    @Test
+    void registrationOptionsCreatesChallengeAfterCurrentPasswordMatches() {
+        User user = new User();
+        user.setId(PAYER_ID);
+        user.setEmail("joao@example.com");
+        user.setName("Joao");
+        user.setPassword("stored-hash");
+        when(users.findById(PAYER_ID)).thenReturn(Optional.of(user));
+        when(securityService.matchesPassword("Password1!", "stored-hash")).thenReturn(true);
+        when(relyingParty.startRegistration(any())).thenReturn(com.yubico.webauthn.data.PublicKeyCredentialCreationOptions.builder()
+            .rp(com.yubico.webauthn.data.RelyingPartyIdentity.builder().id("example.com").name("Auronix").build())
+            .user(com.yubico.webauthn.data.UserIdentity.builder()
+                .name("joao@example.com").displayName("Joao").id(new ByteArray(new byte[] { 1 })).build())
+            .challenge(new ByteArray(new byte[] { 1, 2, 3 }))
+            .pubKeyCredParams(java.util.List.of(com.yubico.webauthn.data.PublicKeyCredentialParameters.ES256))
+            .build());
+        when(challenges.save(any(WebAuthnChallenge.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WebAuthnChallengeOptionsDto options = service.registrationOptions(PAYER_ID, "Password1!");
+
+        assertThat(options.challengeId()).isNotNull();
+        verify(securityService).matchesPassword("Password1!", "stored-hash");
+        verify(challenges).save(any(WebAuthnChallenge.class));
+    }
+
+    @Test
+    void registrationOptionsRejectsIncorrectCurrentPasswordBeforeCreatingChallenge() {
+        User user = new User();
+        user.setId(PAYER_ID);
+        user.setPassword("stored-hash");
+        when(users.findById(PAYER_ID)).thenReturn(Optional.of(user));
+        when(securityService.matchesPassword("Wrong1!", "stored-hash")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.registrationOptions(PAYER_ID, "Wrong1!"))
+            .isInstanceOf(ResponseStatusException.class)
+            .extracting("statusCode")
+            .isEqualTo(org.springframework.http.HttpStatus.UNAUTHORIZED);
+
+        verify(relyingParty, never()).startRegistration(any());
+        verify(challenges, never()).save(any(WebAuthnChallenge.class));
     }
 
     @Test
@@ -234,7 +278,7 @@ class WebAuthnServiceTest {
         when(challenges.findForUpdate(any())).thenAnswer(invocation ->
             Optional.ofNullable(storedChallenges.get(invocation.getArgument(0))));
         lenient().when(requests.findForUpdate(REQUEST_ID)).thenReturn(Optional.of(request));
-        WebAuthnService verifiedService = new WebAuthnService(verifiedRelyingParty, users, requests, credentials,
+        WebAuthnService verifiedService = new WebAuthnService(verifiedRelyingParty, users, securityService, requests, credentials,
             challenges, auditRepository, transactionProducer, new ObjectMapper());
         WebAuthnChallengeOptionsDto options = verifiedService.authorizationOptions(PAYER_ID, REQUEST_ID);
         WebAuthnChallenge challenge = storedChallenges.get(options.challengeId());
