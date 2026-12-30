@@ -120,69 +120,119 @@
         </article>
       }
 
-      <article class="profile-qr-card surface-card">
-        <div>
-          <span class="section-kicker">Segurança</span>
-          <h2 class="section-title">Chaves de acesso</h2>
-          <p class="section-copy">Use a chave de acesso do dispositivo, como Windows Hello ou uma chave de segurança, para confirmar transferências.</p>
-        </div>
-
-        @if (credentialError()) {
-          <div class="alert alert--error" role="alert"><p>{{ credentialError() }}</p></div>
-        }
-        @if (credentialMessage()) {
-          <div class="alert alert--success" aria-live="polite"><p>{{ credentialMessage() }}</p></div>
-        }
-
-        @if (credentials().length > 0) {
-          <ul class="credential-list">
-            @for (credential of credentials(); track credential.id) {
-              <li class="credential-list__item">
-                <span>
-                  <strong>Chave de acesso</strong>
-                  <small>Adicionada em {{ formatCredentialDate(credential.createdAt) }}</small>
-                </span>
-                <button
-                  class="button button--ghost"
-                  type="button"
-                  [disabled]="revokingCredentialId() === credential.id"
-                  (click)="revokeCredential(credential.id)"
-                >
-                  {{ revokingCredentialId() === credential.id ? 'Revogando...' : 'Revogar' }}
-                </button>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="section-copy">Nenhuma chave de acesso cadastrada.</p>
-        }
-
-        @if (isCredentialPasswordFormOpen()) {
-          <form class="credential-registration" (submit)="registerCredential($event)" novalidate>
-            <app-input
-              autocomplete="current-password"
-              hint="Confirme sua senha atual para cadastrar a chave de acesso."
-              label="Senha atual"
-              name="credential-current-password"
-              type="password"
-              [formField]="credentialPasswordForm.password"
-            />
-            <div class="credential-registration__actions">
-              <button class="button button--secondary" type="submit" [disabled]="isRegisteringCredential()">
-                @if (isRegisteringCredential()) { <span class="button__spinner" aria-hidden="true"></span> }
-                {{ isRegisteringCredential() ? 'Cadastrando chave...' : 'Confirmar e continuar' }}
-              </button>
-              <button class="button button--ghost" type="button" [disabled]="isRegisteringCredential()" (click)="cancelCredentialRegistration()">
-                Cancelar
-              </button>
-            </div>
-          </form>
-        } @else {
-          <button class="button button--secondary" type="button" (click)="openCredentialPasswordForm()">
-            Cadastrar chave de acesso
-          </button>
-        }
-      </article>
     </aside>
   </section>
+
+  <article class="profile-security surface-card" aria-labelledby="profile-security-title">
+    <header class="profile-security__header">
+      <div class="profile-security__intro">
+        <span class="section-kicker">Segurança</span>
+        <h2 class="section-title" id="profile-security-title">Chaves de acesso</h2>
+        <p class="section-copy">Use uma chave de acesso deste dispositivo ou uma chave de segurança para confirmar transferências.</p>
+      </div>
+
+      @if (!isCredentialPasswordFormOpen()) {
+        <button class="button button--secondary profile-security__register" type="button" (click)="openCredentialPasswordForm()">
+          Cadastrar chave de acesso
+        </button>
+      }
+    </header>
+
+    @if (credentialError()) {
+      <div class="alert alert--error" role="alert"><p>{{ credentialError() }}</p></div>
+    }
+    @if (credentialMessage()) {
+      <div class="alert alert--success" role="status" aria-live="polite"><p>{{ credentialMessage() }}</p></div>
+    }
+
+    @if (isCredentialPasswordFormOpen()) {
+      <form class="profile-security__registration" (submit)="registerCredential($event)" novalidate>
+        <app-input
+          autocomplete="current-password"
+          hint="Confirme sua senha atual para cadastrar a chave de acesso."
+          label="Senha atual"
+          name="credential-current-password"
+          type="password"
+          [formField]="credentialPasswordForm.password"
+        />
+        <div class="profile-security__registration-actions">
+          <button class="button button--secondary" type="submit" [disabled]="isRegisteringCredential()">
+            @if (isRegisteringCredential()) { <span class="button__spinner" aria-hidden="true"></span> }
+            {{ isRegisteringCredential() ? 'Cadastrando chave...' : 'Confirmar e continuar' }}
+          </button>
+          <button class="button button--ghost" type="button" [disabled]="isRegisteringCredential()" (click)="cancelCredentialRegistration()">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (isLoadingCredentials()) {
+      <p class="profile-security__loading" role="status" aria-live="polite">Carregando chaves de acesso...</p>
+    } @else if (credentials().length > 0) {
+      <ul class="profile-security__credential-list" aria-label="Chaves de acesso cadastradas">
+        @for (credential of credentials(); track credential.id; let index = $index) {
+          <li class="profile-security__credential">
+            <div class="profile-security__credential-details">
+              <strong class="profile-security__credential-name">Chave de acesso</strong>
+              <dl class="profile-security__metadata">
+                <div>
+                  <dt>Criada em</dt>
+                  <dd>{{ formatCredentialDate(credential.createdAt) }}</dd>
+                </div>
+                <div>
+                  <dt>Último uso</dt>
+                  <dd>{{ credential.lastUsedAt ? formatCredentialDate(credential.lastUsedAt) : 'Ainda não utilizada' }}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="profile-security__credential-action">
+              <button
+                class="button profile-security__danger-button"
+                type="button"
+                [disabled]="revokingCredentialId() !== null"
+                (click)="requestCredentialRevocation(credential.id)"
+              >
+                Revogar
+              </button>
+              @if (credentialToRevokeId() === credential.id) {
+                <div
+                  class="profile-security__revoke-confirmation"
+                  role="group"
+                  aria-live="polite"
+                  [attr.aria-labelledby]="'revoke-confirmation-title-' + index"
+                >
+                  <p [id]="'revoke-confirmation-title-' + index">Revogar esta chave de acesso?</p>
+                  <div class="profile-security__revoke-actions">
+                    <button
+                      class="button profile-security__danger-button"
+                      type="button"
+                      [disabled]="revokingCredentialId() === credential.id"
+                      (click)="confirmCredentialRevocation()"
+                    >
+                      {{ revokingCredentialId() === credential.id ? 'Revogando...' : 'Sim, revogar' }}
+                    </button>
+                    <button
+                      class="button button--ghost"
+                      type="button"
+                      [disabled]="revokingCredentialId() === credential.id"
+                      (click)="cancelCredentialRevocation()"
+                    >
+                      Manter chave
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    } @else if (hasLoadedCredentials()) {
+      <div class="profile-security__empty">
+        <strong>Nenhuma chave de acesso cadastrada</strong>
+        <p class="section-copy">Cadastre uma chave para adicionar uma etapa de segurança às confirmações de transferência. Use o botão “Cadastrar chave de acesso” acima para começar.</p>
+      </div>
+    }
+  </article>
 </section>

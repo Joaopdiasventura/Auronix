@@ -42,10 +42,13 @@ export class ProfilePage {
   protected readonly credentialError = signal<string | null>(null);
   protected readonly credentialMessage = signal<string | null>(null);
   protected readonly credentials = signal<WebAuthnCredentialSummary[]>([]);
+  protected readonly isLoadingCredentials = signal(true);
+  protected readonly hasLoadedCredentials = signal(false);
   protected readonly isRegisteringCredential = signal(false);
   protected readonly isCredentialPasswordFormOpen = signal(false);
   protected readonly credentialPasswordValue = signal({ password: '' });
   protected readonly revokingCredentialId = signal<string | null>(null);
+  protected readonly credentialToRevokeId = signal<string | null>(null);
   protected readonly user = this.authService.data;
   protected readonly account = this.authService.account;
 
@@ -134,28 +137,50 @@ export class ProfilePage {
     this.isCredentialPasswordFormOpen.set(false);
   }
 
-  public revokeCredential(credentialId: string): void {
+  protected requestCredentialRevocation(credentialId: string): void {
     if (this.revokingCredentialId()) return;
     this.credentialError.set(null);
     this.credentialMessage.set(null);
+    this.credentialToRevokeId.set(credentialId);
+  }
+
+  protected cancelCredentialRevocation(): void {
+    if (this.revokingCredentialId()) return;
+    this.credentialToRevokeId.set(null);
+  }
+
+  protected confirmCredentialRevocation(): void {
+    const credentialId = this.credentialToRevokeId();
+    if (!credentialId || this.revokingCredentialId()) return;
+
     this.revokingCredentialId.set(credentialId);
     this.webAuthnService.revokeCredential(credentialId).subscribe({
       next: () => {
         this.credentialMessage.set('Chave de acesso revogada.');
         this.revokingCredentialId.set(null);
+        this.credentialToRevokeId.set(null);
         this.loadCredentials();
       },
       error: ({ error }) => {
         this.credentialError.set(httpErrorMessage(error, 'Não foi possível revogar a chave de acesso.'));
         this.revokingCredentialId.set(null);
+        this.credentialToRevokeId.set(null);
       },
     });
   }
 
   private loadCredentials(): void {
+    this.isLoadingCredentials.set(true);
     this.webAuthnService.findCredentials().subscribe({
-      next: (credentials) => this.credentials.set(credentials),
-      error: ({ error }) => this.credentialError.set(httpErrorMessage(error, 'Não foi possível carregar as chaves de acesso.')),
+      next: (credentials) => {
+        this.credentials.set(credentials);
+        this.hasLoadedCredentials.set(true);
+        this.isLoadingCredentials.set(false);
+      },
+      error: ({ error }) => {
+        this.credentialError.set(httpErrorMessage(error, 'Não foi possível carregar as chaves de acesso.'));
+        this.isLoadingCredentials.set(false);
+      },
     });
   }
 
