@@ -106,12 +106,12 @@ sequenceDiagram
     API-->>C: PublicKeyCredentialRequestOptions
     C->>C: navigator.credentials.get() exige verificação do usuário
     C->>API: POST assertion e id do challenge
-    API->>PG: Bloqueia challenge, solicitação e credencial; valida estado e fingerprint atuais
-    API->>PG: Consome challenge; grava auditoria; define AUTHORIZED_FOR_SETTLEMENT
+    API->>PG: Bloqueia challenge, solicitação e credencial, depois valida estado e fingerprint atuais
+    API->>PG: Consome challenge, grava auditoria e define AUTHORIZED_FOR_SETTLEMENT
     API->>OB: Enfileira atualização de estado e transfer.create na mesma transação
     PUB->>MQ: Publica evento de transferência autorizada
     MQ->>W: Entrega (at-least-once)
-    W->>PG: Checa idempotência; revalida solicitação e bloqueia contas/saldo
+    W->>PG: Checa idempotência, depois revalida solicitação e bloqueia contas/saldo
     W->>PG: Persiste ledger e COMPLETED, ou estado de recusa/falha
     PUB->>MQ: Publica atualização de estado pela outbox
     MQ->>REDIS: Consumer de notificação publica atualização

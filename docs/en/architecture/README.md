@@ -106,12 +106,12 @@ sequenceDiagram
     API-->>C: PublicKeyCredentialRequestOptions
     C->>C: navigator.credentials.get() with user verification required
     C->>API: POST assertion and challenge ID
-    API->>PG: Lock challenge, request and credential; verify current state and fingerprint
-    API->>PG: Consume challenge; store audit; set AUTHORIZED_FOR_SETTLEMENT
+    API->>PG: Lock challenge, request, and credential, then verify current state and fingerprint
+    API->>PG: Consume challenge, store audit, and set AUTHORIZED_FOR_SETTLEMENT
     API->>OB: Enqueue state update and transfer.create in same transaction
     PUB->>MQ: Publish authorized transfer event
     MQ->>W: Deliver (at-least-once)
-    W->>PG: Idempotency check; revalidate request and lock accounts/balance
+    W->>PG: Idempotency check, then revalidate request and lock accounts/balance
     W->>PG: Persist ledger and COMPLETED, or rejection/failure state
     PUB->>MQ: Publish outbox-backed state update
     MQ->>REDIS: Notification consumer publishes state update
