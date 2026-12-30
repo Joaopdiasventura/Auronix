@@ -23,10 +23,15 @@ concurrency:
 jobs:
   detect:
     runs-on: ubuntu-latest
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' ||
+        github.event.workflow_run.conclusion == 'success'
+      }}
     permissions:
       actions: read
     outputs:
-      server_changed: ${{ steps.result.outputs.server_changed }}
+      server_changed: ${{ steps.read_marker.outputs.server_changed || steps.manual.outputs.server_changed }}
     steps:
       - name: Download server change marker
         if: github.event_name == 'workflow_run'
@@ -36,25 +41,25 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
           path: change-marker
+          repository: ${{ github.repository }}
 
       - name: Read marker for CI run
         if: github.event_name == 'workflow_run'
-        id: result
-        run: echo "server_changed=$(cat change-marker/server-changed.txt)" >> "$GITHUB_OUTPUT"
+        id: read_marker
+        run: |
+          server_changed="$(cat change-marker/server-changed.txt)"
+          echo "server_changed=$server_changed" >> "$GITHUB_OUTPUT"
 
       - name: Allow manual deployment
         if: github.event_name == 'workflow_dispatch'
         id: manual
         run: echo "server_changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Set manual output
-        if: github.event_name == 'workflow_dispatch'
-        run: echo "server_changed=true" >> "$GITHUB_OUTPUT"
-
   publish:
     name: Publish Java server image
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    needs: detect
 
     if: >-
       ${{

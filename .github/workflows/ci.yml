@@ -14,6 +14,64 @@ permissions:
   contents: read
 
 jobs:
+  server-change-marker:
+    name: Detect server changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      server_changed: ${{ steps.detect.outputs.server_changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changes under server/
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          server_changed=false
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+              server_changed=true
+            elif git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- server/; then
+              server_changed=false
+            else
+              diff_status=$?
+              if [[ "$diff_status" -eq 1 ]]; then
+                server_changed=true
+              else
+                exit "$diff_status"
+              fi
+            fi
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- server/; then
+              server_changed=false
+            else
+              diff_status=$?
+              if [[ "$diff_status" -eq 1 ]]; then
+                server_changed=true
+              else
+                exit "$diff_status"
+              fi
+            fi
+          fi
+
+          echo "server_changed=$server_changed" >> "$GITHUB_OUTPUT"
+          echo "$server_changed" > server-changed.txt
+
+      - name: Upload server change marker
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-change-${{ github.sha }}
+          path: server-changed.txt
+          if-no-files-found: error
+          retention-days: 7
+
   models:
     name: Fraud model job
     runs-on: ubuntu-latest
