@@ -21,6 +21,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  detect:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      server_changed: ${{ steps.result.outputs.server_changed }}
+    steps:
+      - name: Download server change marker
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: server-change-${{ github.event.workflow_run.head_sha }}
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: change-marker
+
+      - name: Read marker for CI run
+        if: github.event_name == 'workflow_run'
+        id: result
+        run: echo "server_changed=$(cat change-marker/server-changed.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Allow manual deployment
+        if: github.event_name == 'workflow_dispatch'
+        id: manual
+        run: echo "server_changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Set manual output
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "server_changed=true" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Publish Java server image
     runs-on: ubuntu-latest
@@ -28,13 +58,16 @@ jobs:
 
     if: >-
       ${{
-        (github.event_name == 'workflow_run' &&
-         github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.event == 'push' &&
-         github.event.workflow_run.head_branch == 'main')
-        ||
-        (github.event_name == 'workflow_dispatch' &&
-         github.ref == 'refs/heads/main')
+        needs.detect.outputs.server_changed == 'true' &&
+        (
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main')
+          ||
+          (github.event_name == 'workflow_dispatch' &&
+           github.ref == 'refs/heads/main')
+        )
       }}
 
     permissions:
